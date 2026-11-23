@@ -2,4 +2,5 @@
 .lyc-panel summary{cursor:pointer;padding:9px;font-weight:700}.lyc-panel #lyc-status{float:right;font-size:11px;color:var(--muted)}
 .lyc-body{padding:0 9px 9px}.lyc-body p{margin:7px 0;font-size:12px}.lyc-target{margin-top:10px;padding:8px;background:var(--tint);overflow-wrap:anywhere;font-size:12px}
 .lyc-map{display:grid;gap:7px}.lyc-map label{font-size:12px}.lyc-map select{display:block;width:100%;padding:5px}.lyc-map small{color:var(--muted)}
+.lyc-mapping{margin:5px 0}.lyc-mapping>summary{padding:6px 4px;font-size:12px}
 .lyc-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}.lyc-actions button{flex:1;font-size:11px;padding:7px 4px}.lyc-help{color:var(--muted)}.lyc-error{color:var(--error-ink)}
