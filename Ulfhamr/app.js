@@ -3,7 +3,7 @@
 let uiDocument=document;
 const surfaces=new Map([[document,{tab:"actions"}]]), popupTitles={actions:"行動一覧",draft:"宣言・期待値",compare:"期待値",buffs:"盤面の補正",history:"行動履歴",character:"キャラ設定"};
 const Y=Ygg,$=s=>uiDocument.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const WINDOWS_FILE='Ulfhamr-Windows-v1.42.zip',WINDOWS_DOWNLOAD='downloads/'+WINDOWS_FILE;
+const WINDOWS_FILE='Ulfhamr-Windows-v1.43.zip',WINDOWS_DOWNLOAD='downloads/'+WINDOWS_FILE;
 const firefoxMode=!!document.getElementById('lycoris-integration');
 const KEY='ygg-round-v1';let db={version:1,characters:[],activeId:null},storageError='';
 const Theme=UlfTheme,THEME_KEY='ulfhamr-theme-v2',LEGACY_THEME_KEY='ulfhamr-theme-v1';
@@ -124,11 +124,15 @@ function updateCommandInput(el){
  actionInputs.set(c().id+':'+a.id,{...commandValues(a),[field]:['target','trapStage','trapTarget','trapLabel','trapTrigger','trapResult'].includes(field)?el.value:el.value===''?null:Number(el.value)});
  const card=el.closest('.action-command'),reason=commandReason(a),add=card.querySelector('[data-do="add-action"]');add.disabled=!!reason;add.textContent=reason==='追加済み'?'追加済み':'＋ 追加';card.querySelector('.picker-hint').textContent=reason;const cost=card.querySelector('.command-cost-summary');if(cost)cost.textContent=commandCost(a);const funding=card.querySelector('.funding-choice');if(funding)funding.innerHTML=fundingChoice(a);
 }
+function desperateCommand(limit){
+ const applied=desperate>0;
+ return `<section class="action-command desperate-command" data-category="死力"><div class="command-label"><label for="desperate">死力</label><span>${applied?'追加済み Lv'+desperate:''}</span></div><div class="action-picker-row"><label>宣言Lv<input id="desperate" type="number" min="1" max="${limit}" step="1" value="${applied?desperate:limit?1:''}" ${limit?'':'disabled'}></label><button type="button" class="primary action-add" data-do="add-desperate" ${!limit||applied?'disabled':''}>${applied?'更新':'＋ 追加'}</button>${applied?'<button type="button" class="small" data-do="remove-desperate">外す</button>':''}</div><p class="usage-note">上限 Lv${limit}。1LvにつきHP2でPP1を代用（HP0まで可）。${desperate>limit?'<strong class="error">追加済みのLvが上限を超えています</strong>':''}</p></section>`;
+}
 function actionCommands(){
  const char=c(),all=Y.allActions(char).filter(a=>Y.phaseAllowed(a,char.state,draft));
  const groups=[...new Set([...commandGroups,...all.map(a=>commandGroup(a.group))])];
  return `<div class="action-command-grid">${groups.map((group,index)=>{
-  if(group==='死力')return `<section class="action-command desperate-command" data-category="死力"><div class="command-label"><label for="desperate">死力</label></div><label>宣言Lv<input id="desperate" type="number" min="0" max="${Y.desperateLimit(char,draft)}" step="1" value="${desperate}"></label><p class="usage-note">上限 Lv${Y.desperateLimit(char,draft)}。1LvにつきHP2でPP1を代用（HP0まで可）。今回の合計消費PP以内。${desperate>Y.desperateLimit(char,draft)?'<strong class="error">上限を超えています</strong>':''}</p></section>`;
+  if(group==='死力')return desperateCommand(Y.desperateLimit(char,draft));
   const entries=all.filter(a=>commandGroup(a.group)===group&&Y.actionMatches(a,search)),selected=entries.find(a=>a.id===selectedActions[group]);
   const reason=selected?commandReason(selected):'';
   const option=a=>{const why=draft.some(r=>Y.sameAction(r.action,a))?'追加済み':Y.available(char,a,draft);return `<option value="${esc(a.id)}" ${a===selected?'selected':''}>${esc(optionSummary(a))}${why?'（'+esc(why)+'）':''}</option>`;};
@@ -316,10 +320,16 @@ const handlers={
  'next-round':()=>{if(draft.length){toast('登録前の宣言があります。登録するか、候補を外してください。');return;}Y.nextRound(c());save();render();toast('次のラウンドを開始しました');},
  'add-action':el=>{const a=Y.allActions(c()).find(a=>a.id===el.dataset.id);if(!a)return;if(draft.some(r=>Y.sameAction(r.action,a))){toast('この行動は今回の宣言に追加済みです。');return;}const reason=Y.available(c(),a,draft);if(reason){toast(reason);return;}const row=commandRow(a),invalid=Y.declarationInputError(row)||Y.ppBudget(c(),[...draft,row],desperate).error;if(invalid){toast(invalid);return;}draft.push(row);if(el.closest('.pending-body'))$('#modal').close();render();},
  'add-funded':el=>{const a=Y.allActions(c()).find(a=>a.id===el.dataset.id);if(!a||Y.available(c(),a,draft)||Y.declarationInputError(commandRow(a))||draft.some(r=>Y.sameAction(r.action,a)))return;const b=Y.ppBudget(c(),[...draft,commandRow(a)],desperate);if(!b.error||!b.canFund)return;desperate=b.required;handlers['add-action'](el);},
+ 'add-desperate':el=>{
+  const input=el.closest('.desperate-command').querySelector('#desperate'),level=input.valueAsNumber;
+  if(!Number.isInteger(level)||level<1||level>Y.desperateLimit(c(),draft)){toast('死力の宣言Lvを上限以内で指定してください。');return;}
+  desperate=level;render();
+ },
+ 'remove-desperate':()=>{desperate=0;render();},
  'cancel-charge':()=>{Y.cancelCharge(c());draft=draft.filter(r=>!r.action.chargeStep);save();render();},
  'reset-exploration':()=>{c().state.explorationCheck={...c().state.explorationCheck,ownFixed:null,ownDice:null};save();render();},
  'buff-from-technique':el=>{const r=draft[Number(el.dataset.index)];if(!r)return;const b=Y.techniqueBonuses(c(),r,draft);if(!b.items.length)return;b.effects=b.items.map(x=>({stat:x.stat||'',flat:x.flat,dice:x.dice,mult:1}));buffDialog({id:'tech-buff-'+r.action.id,name:r.action.name,target:b.items.every(x=>x.flat<=0&&x.dice<=0)?'enemy':'self',...b.effects[0],effects:b.effects,active:true,endRound:''});},
- 'remove-draft':el=>{draft.splice(Number(el.dataset.index),1);render();},
+ 'remove-draft':el=>{draft.splice(Number(el.dataset.index),1);if(!draft.length)desperate=0;render();},
  roll:el=>{const r=draft[Number(el.dataset.index)];let total=0;const n=r.action.rollDice*r.level;const rolls=[];for(let i=0;i<n;i++){const v=new Uint32Array(1);let x;do{crypto.getRandomValues(v);x=v[0];}while(x>=4294967292);const d=x%6+1;rolls.push(d);total+=d;}r.result=total;render();toast(rolls.join(' + ')+' = '+total);},
  commit:()=>{const original=Y.clone(c()),event=Y.commit(c(),draft,desperate,note);if(!save()){db.characters[db.characters.indexOf(c())]=original;return;}draft=[];desperate=0;note='';render();toast('宣言を登録しました');notifyLycoris(event);},
  condition:()=>conditionDialog(),
@@ -438,7 +448,9 @@ function refreshActionSearch(el){
 }
 listen(document,'compositionstart',e=>{if(e.target.id==='action-search')composingSearch.add(e.target);});
 listen(document,'compositionend',e=>{if(e.target.id==='action-search'){composingSearch.delete(e.target);refreshActionSearch(e.target);}});
-listen(document,'input',e=>{const el=e.target;if(el.dataset.commandField){updateCommandInput(el);return;}if(el.dataset.themeColor){setThemeColor(el);return;}if(el.form?.id==='condition-form')updateConditionPreview();if(el.form?.id==='damage-form')updateDamagePreview();if(el.form?.id==='character-form')updateBPPreview();if(el.id==='action-note')note=el.value;if(el.id==='action-search'&&!e.isComposing&&!composingSearch.has(el)){refreshActionSearch(el);}});
+listen(document,'input',e=>{const el=e.target;
+ if(el.id==='desperate'){const level=el.valueAsNumber;el.closest('.desperate-command').querySelector('[data-do="add-desperate"]').disabled=!Number.isInteger(level)||!el.validity.valid||level===desperate;return;}
+ if(el.dataset.commandField){updateCommandInput(el);return;}if(el.dataset.themeColor){setThemeColor(el);return;}if(el.form?.id==='condition-form')updateConditionPreview();if(el.form?.id==='damage-form')updateDamagePreview();if(el.form?.id==='character-form')updateBPPreview();if(el.id==='action-note')note=el.value;if(el.id==='action-search'&&!e.isComposing&&!composingSearch.has(el)){refreshActionSearch(el);}});
 listen(document,'change',e=>{const el=e.target;try{
  if(el.form?.id==='symptom-form'&&['symptom','erosion'].includes(el.name)){
   el.form.querySelector('[data-'+el.name+'-fields]').innerHTML=symptomFields(el.value);return;
@@ -451,7 +463,6 @@ listen(document,'change',e=>{const el=e.target;try{
  if(el.id==='companion-character'){handlers.switch({dataset:{id:el.value}});return;}
  if(el.dataset.actionPick){selectedActions[el.dataset.actionPick]=el.value;const id=el.id;refreshActionSearch($('#action-search'));uiDocument.getElementById(id)?.focus();return;}
  if(el.dataset.draft){const r=draft[Number(el.dataset.index)],key=el.dataset.draft,previous=r[key];r[key]=['target','itemTarget','trapStage','trapTarget','trapLabel','trapTrigger','trapResult'].includes(key)?el.value:el.value===''?null:Number(el.value);const shortage=Y.ppBudget(c(),draft,desperate).error;if(shortage){r[key]=previous;toast(shortage);}render();}
- if(el.id==='desperate'){desperate=Number(el.value);render();}
  if(el.id==='campaign-info'){c().state.info=el.value;save();}
  if(el.dataset.buffToggle){const s=Y.clone(c().state),b=s.buffs.find(b=>b.id===el.dataset.buffToggle);b.active=el.checked;Y.record(c(),'補正'+(b.active?'ON':'OFF')+'：'+b.name,s,{},'buff');save();render();}
  if(el.name.startsWith('explore-')){const key=el.name.slice(8),value=el.value===''?null:Number(el.value);if(!['ownFixed','ownDice','targetFixed','targetDice'].includes(key))return;if(value!==null&&(!Number.isInteger(value)||Math.abs(value)>10000||key.endsWith('Dice')&&(value<0||value>100)))throw Error('固定値は±10000、ダイス数は0〜100の整数です');c().state.explorationCheck={...c().state.explorationCheck,[key]:value};save();render(uiDocument);calculate();}
@@ -471,7 +482,7 @@ listen(document,'submit',e=>{e.preventDefault();const f=e.target,d=new FormData(
   for(const k of Object.keys(char.stats)){if(['params','skills'].includes(k))continue;if(d.has(k))char.stats[k]=n(k);}
   char.stats.params=char.stats.params.map((_,i)=>n('param'+i));for(const k of Y.skillNames)char.stats.skills[k]=n('skill-'+k);
   const bp=readBPForm(f);
-  if(isNew){for(const k of['hp','pp','rage','factor','spent','hpMax','ppMax'])char.state[k]=n('state-'+k);if(char.state.spent<0||char.state.pp<0||char.state.rage<0||char.state.hpMax<1||char.state.ppMax<0)throw Error('状態値の範囲を確認してください');for(const item of resolved)item.a[item.field]=item.value;for(const a of char.actions)delete a.importMissing;Y.setBP(char,bp,{initial:true,previousPPBonus});db.characters.push(char);db.activeId=char.id;pendingImport=null;draft=[];}
+  if(isNew){for(const k of['hp','pp','rage','factor','spent','hpMax','ppMax'])char.state[k]=n('state-'+k);if(char.state.spent<0||char.state.pp<0||char.state.rage<0||char.state.hpMax<1||char.state.ppMax<0)throw Error('状態値の範囲を確認してください');for(const item of resolved)item.a[item.field]=item.value;for(const a of char.actions)delete a.importMissing;Y.setBP(char,bp,{initial:true,previousPPBonus});db.characters.push(char);db.activeId=char.id;pendingImport=null;draft=[];desperate=0;note='';}
   else {if(JSON.stringify(bp)!==JSON.stringify(Y.bpConfig(original.state))||previousPPBonus!==Y.bpBonuses(char,{...char.state,bp}).ppMax)Y.setBP(char,bp,{previousPPBonus});db.characters[db.characters.findIndex(x=>x.id===char.id)]=char;}
  }
  else if(f.id==='condition-form'){Y.applyCondition(c(),conditionValues(f));}
@@ -530,9 +541,20 @@ function bindImport(doc){doc.querySelector('#xlsx-file').addEventListener('chang
  });}catch(err){withSurface(doc,()=>modal('読み込めませんでした',`<div class="error">${esc(err.message)}</div><div class="form-actions"><button data-do="close">閉じる</button></div>`));}finally{e.target.value='';}
 });}
 bindImport(document);
-$('#json-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>30*1024*1024)throw Error('30MB以下のバックアップを選んでください');const imported=Y.validateDatabase(JSON.parse(await file.text()));for(const char of imported.characters){char.id=Y.id();char.name+='（復元）';db.characters.push(char);}db.activeId=db.characters.at(-1)?.id;if(storageError)throw Error('元データ保護のため保存を停止しています。元データを書き出し、別ブラウザでこのバックアップを復元してください。');save();$('#modal').close();render();toast(imported.characters.length+'件を追加しました。既存データは保持しています。');}catch(err){toast('復元できませんでした：'+err.message);}finally{e.target.value='';}});
+$('#json-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>30*1024*1024)throw Error('30MB以下のバックアップを選んでください');const imported=Y.validateDatabase(JSON.parse(await file.text()));for(const char of imported.characters){char.id=Y.id();char.name+='（復元）';db.characters.push(char);}db.activeId=db.characters.at(-1)?.id;draft=[];desperate=0;note='';if(storageError)throw Error('元データ保護のため保存を停止しています。元データを書き出し、別ブラウザでこのバックアップを復元してください。');save();$('#modal').close();render();toast(imported.characters.length+'件を追加しました。既存データは保持しています。');}catch(err){toast('復元できませんでした：'+err.message);}finally{e.target.value='';}});
 window.addEventListener('storage',e=>{if(e.key!==KEY||e.storageArea&&e.storageArea!==localStorage)return;try{const incoming=JSON.stringify(Y.validateDatabase(JSON.parse(e.newValue)));if(incoming===JSON.stringify(db)){savedSnapshot=incoming;return;}if(!storageError&&!draft.length&&!note&&JSON.stringify(db)===savedSnapshot&&!document.getElementById('modal').open){db=JSON.parse(incoming);savedSnapshot=incoming;render();toast('別の画面の最新データを反映しました。');return;}storageError='別の画面でデータが更新されました。未登録の宣言をコピーし、必要ならバックアップを書き出してから再読み込みしてください。上書き防止のため保存を停止しています。';render();toast(storageError);}catch{storageError='別の画面で保存データが削除または変更されました。バックアップを書き出してから再読み込みしてください。';render();}});
-function notifyLycoris(event){if(!firefoxMode||!event)return;const changes=[['hp','HP'],['pp','PP'],['rage','暴走率'],['factor','因子D'],['spent','総消費']].filter(([k])=>event.before[k]!==event.after[k]).map(([k,label])=>`${label} ${event.before[k]} → ${event.after[k]}`);const text=`【ウールヴハム】${c().name}：${event.type==='rollback'?'巻き戻し':'宣言登録'}\n${event.title}\n${changes.join(' / ')||'リソースの変動なし'}`;window.dispatchEvent(new CustomEvent('ulfhamr-history-notify',{detail:{id:event.id,characterId:c().id,text}}));}
+function notifyLycoris(event,char=c()){
+ if(!firefoxMode||!event)return;
+ const changes=[];
+ function delta(label,before,after,unit=''){if(before!==after)changes.push(`${label} ${before}${unit} → ${after}${unit}`);}
+ for(const [key,label,unit] of [['hp','HP',''],['pp','PP',''],['rage','暴走率','%'],['factor','因子D','Rd'],['spent','総消費PP','']])delta(label,event.before[key],event.after[key],unit);
+ delta('最大HP',event.before.hpMax,event.after.hpMax);
+ delta('最大PP',event.before.ppMax,event.after.ppMax);
+ delta('行動値',Y.effective(char,'initiative',event.before).fixed,Y.effective(char,'initiative',event.after).fixed);
+ for(const a of char.actions.filter(a=>a.owned&&(a.consumable||a.useLimit)))delta(a.group+' '+a.name,Y.ownedRemaining({state:event.before},a),Y.ownedRemaining({state:event.after},a));
+ const text=`【ウールヴハム】${char.name}：${event.type==='rollback'?'巻き戻し':'宣言登録'}\n${event.title}\n${changes.join(' / ')||'リソースの変動なし'}`;
+ window.dispatchEvent(new CustomEvent('ulfhamr-history-notify',{detail:{id:event.id,characterId:char.id,text}}));
+}
 window.UlfhamrLycoris={
  tokenSnapshot(){return c()?Y.clone(c()):null;},
  snapshot(){const char=c();return char?{id:char.id,name:char.name,compareMental:comparison().mental,compareEnemyKey:comparison().enemyKey,compareOwnKey:comparison().ownKey,opponent:Y.clone(char.state.opponent),values:{...Object.fromEntries(['hp','pp','rage','factor','spent'].map(k=>[k,char.state[k]])),initiative:Y.effective(char,'initiative').fixed,info:char.state.info||''}}:null;},

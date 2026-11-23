@@ -22,8 +22,9 @@ browser.runtime.onMessage.addListener((m,sender)=>{
   if(!allowed(tab.url))throw Error('リコリスのタブではありません。');
   if(m.type==='context')return {id,url:tab.url};
   if(m.tabId!==id)throw Error('対象タブが変わりました。コマを選び直してください。');
-  const requests=['scan','apply','list-sheets','read-opponent','create-token','chat-context','history-notify'];
+  const requests=['scan','apply','list-sheets','read-opponent','create-token','history-notify'];
   if(!requests.includes(m.payload?.type))throw Error('未対応の連携操作です。');
+  if(m.payload.type==='history-notify'&&parseInt((await browser.runtime.getBrowserInfo()).version,10)<128)throw Error('システムメッセージの通知には Firefox 128 以降が必要です。');
   return browser.tabs.sendMessage(id,{...m.payload,channel:'ulfhamr-lycoris-v1'},{frameId:0});
  })();
 });

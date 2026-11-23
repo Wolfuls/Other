@@ -3,8 +3,8 @@
  const root=document.getElementById('lycoris-integration'),keys=[['hp','HP',['hp']],['pp','PP',['pp']],['rage','暴走率',['暴走率','暴走']],['factor','因子D',['因子d','因子','因子ダイス','因子rd']],['initiative','行動値',['行動値']],['info','情報',['情報']]];
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const norm=s=>String(s??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
- let tabId=null,sheet=null,char=null,mapping={},busy=false,savedMaps={},chatContext=null;
- root.innerHTML=`<details class="lyc-panel"><summary>リコリスと連携 <span id="lyc-status">未接続</span></summary><div class="lyc-body"><p>リコリスで対象コマのキャラクターシートを一つだけ開いてください。</p><button id="lyc-scan" type="button">開いているコマを確認</button><div id="lyc-details"></div><label><input id="lyc-notify" type="checkbox" checked>宣言登録・巻き戻しをチャットへ通知</label><p class="lyc-help">コマ確認時のチャットタブ・発言者・宛先へ通知します。入力中の文章がある場合は送信しません。</p><p id="lyc-message" role="status"></p></div></details>`;
+ let tabId=null,sheet=null,char=null,mapping={},busy=false,savedMaps={};
+ root.innerHTML=`<details class="lyc-panel"><summary>リコリスと連携 <span id="lyc-status">未接続</span></summary><div class="lyc-body"><p>リコリスで対象コマのキャラクターシートを一つだけ開いてください。</p><button id="lyc-scan" type="button">開いているコマを確認</button><div id="lyc-details"></div><label><input id="lyc-notify" type="checkbox" checked>宣言登録・巻き戻しをチャットへ通知</label><p class="lyc-help">ステータスの変動を部屋の「システム表示先」に送ります。</p><p id="lyc-message" role="status"></p></div></details>`;
  const message=(text,error=false)=>{const el=root.querySelector('#lyc-message');el.textContent=text;el.className=error?'lyc-error':'';};
  async function init(){try{savedMaps=(await browser.storage.local.get('lycorisMappings')).lycorisMappings||{};}catch(e){} }
  const mapKey=()=>char&&sheet?.name?char.id+'|'+sheet.name:'';
@@ -21,7 +21,7 @@
   const tab=await currentTab(),fresh=await send(tab.id,{type:'scan'});if(!fresh.name)throw Error('対象コマの名前を確認できません。キャラクターシートの基本情報を確認してください。');if(!fresh.rows.length)throw Error('編集可能な数値項目が見つかりません。コマのシートを確認してください。');
   char=current;tabId=tab.id;sheet=fresh;mapping={};const saved=savedMaps[mapKey()]||{};
   for(const [key,,aliases] of keys){const wanted=saved[key]?[norm(saved[key])]:aliases;let matches=fresh.rows.filter(r=>wanted.includes(norm(r.label)));if(!matches.length)matches=fresh.rows.filter(r=>aliases.includes(norm(r.label)));if(matches.length===1)mapping[key]=matches[0].id;}
-  try{chatContext=await send(tab.id,{type:'chat-context'});}catch(e){chatContext=null;}draw();message('対象と項目を確認してください。'+(chatContext?' 通知先：'+chatContext.label:' 通知先未確認：リコリスのチャットを開いて再確認してください。'));
+  draw();message('対象と項目を確認してください。');
  }
  async function storeMapping(){const key=mapKey();if(!key)return;const labels={};for(const [field,id] of Object.entries(mapping)){const row=sheet.rows.find(r=>r.id===id);if(row&&sheet.rows.filter(r=>r.label===row.label).length===1)labels[field]=row.label;}savedMaps[key]=labels;await browser.storage.local.set({lycorisMappings:savedMaps});}
  async function run(type){
@@ -38,10 +38,10 @@
  }
  root.addEventListener('change',e=>{const key=e.target.dataset.map;if(!key)return;mapping[key]=e.target.value;storeMapping().catch(()=>message('項目の対応付けを保存できませんでした。',true));});
  root.addEventListener('click',async e=>{const id=e.target.id;if(!['lyc-scan','lyc-import','lyc-export'].includes(id)||busy)return;busy=true;try{message('確認中…');if(id==='lyc-scan')await scan();else await run(id==='lyc-import'?'import':'export');}catch(error){message(error.message||String(error),true);}finally{busy=false;}});
- const sent=new Set();let notificationQueue=Promise.resolve();
+ let notificationQueue=Promise.resolve();
  window.addEventListener('ulfhamr-history-notify',e=>{const event=e.detail;if(!root.querySelector('#lyc-notify').checked)return;notificationQueue=notificationQueue.then(async()=>{
-  try{if(!event||sent.has(event.id))return;if(!sheet||!char||!chatContext||event.characterId!==char.id)throw Error('通知未送信：リコリスのコマとチャットの通知先を確認してください。');const tab=await currentTab();if(tab.id!==tabId)throw Error('通知未送信：リコリスのタブが変わりました。');sent.add(event.id);await send(tabId,{type:'history-notify',requestId:event.id,text:event.text,context:chatContext.key});message('宣言・巻き戻しの通知をチャットへ送信しました。');}
-  catch(error){message(error.message+' ウールヴハムの登録は完了しています。自動再送はしません。',true);}
+  try{const tab=await currentTab();const result=await send(tab.id,{type:'history-notify',requestId:event.id,text:event.text});message('「'+result.tabName+'」へ通知しました。');}
+  catch(error){message('チャット通知：'+error.message+' ウールヴハムには保存済みです。',true);root.querySelector('details').open=true;}
  });});
  init();
 })();
