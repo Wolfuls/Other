@@ -19,7 +19,7 @@ async function add(){
   const chunks=[];for(let i=0;i<bytes.length;i+=8192)chunks.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
   const current=await window.UlfHost.currentTab();
   if(current?.id!==tab.id||new URL(current.url).origin!=='https://udonarium-lycoris.ddns.net')throw Error('操作するタブが変わりました。リコリスを選び直してください。');
-  const reply=await browser.tabs.sendMessage(tab.id,{channel:'ulfhamr-lycoris-v1',type:'create-token',requestId,name:snapshot.name,archive:btoa(chunks.join(''))});
+  const reply=await window.UlfHost.send(tab.id,{type:'create-token',requestId,name:snapshot.name,archive:btoa(chunks.join(''))});
   if(!reply?.ok)throw Error(reply?.error||'リコリスへ追加できませんでした。');
   say(reply.data.status==='created'?'「'+snapshot.name+'」を盤面に追加しました。コマの「詳細を表示」を開くと、比較相手として選べます。':'データは送信しましたが、盤面への追加を確認できませんでした。再度追加する前に盤面を確認してください。');
  }catch(e){say(/receiving end|Could not establish/i.test(e.message)?'リコリスを再読み込みしてから、もう一度追加してください。':e.message);}

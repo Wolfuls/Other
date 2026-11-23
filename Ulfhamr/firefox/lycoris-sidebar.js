@@ -15,7 +15,7 @@
  }
  function choices(){const result=[];const used=new Set();for(const [key] of keys){const id=mapping[key];if(!id)continue;if(used.has(id))throw Error('同じコマの項目を複数選択しています。');used.add(id);const row=sheet.rows.find(r=>r.id===id);if(!row)throw Error('項目が変わりました。再確認してください。');result.push({key,row});}if(!result.length)throw Error('反映する項目を一つ以上選んでください。');return result;}
  async function currentTab(){const tab=await window.UlfHost.currentTab();if(!tab||!tab.url||!tab.url.startsWith('https://udonarium-lycoris.ddns.net/'))throw Error('リコリスのタブを開いた状態で操作してください。');return tab;}
- async function send(id,payload){try{const result=await browser.tabs.sendMessage(id,{channel:'ulfhamr-lycoris-v1',...payload});if(!result?.ok)throw Error(result?.error||'接続できませんでした。');return result.data;}catch(e){if(/receiving end|Could not establish|Receiving end/i.test(e.message))throw Error('リコリスのページを再読み込みしてから、もう一度お試しください。');throw e;}}
+ async function send(id,payload){try{const result=await window.UlfHost.send(id,payload);if(!result?.ok)throw Error(result?.error||'接続できませんでした。');return result.data;}catch(e){if(/receiving end|Could not establish|Receiving end/i.test(e.message))throw Error('リコリスのページを再読み込みしてから、もう一度お試しください。');throw e;}}
  async function scan(){
   const current=window.UlfhamrLycoris.snapshot();if(!current)throw Error('先にウールヴハムでキャラクターを選択してください。');
   const tab=await currentTab(),fresh=await send(tab.id,{type:'scan'});if(!fresh.name)throw Error('対象コマの名前を確認できません。キャラクターシートの基本情報を確認してください。');if(!fresh.rows.length)throw Error('編集可能な数値項目が見つかりません。コマのシートを確認してください。');

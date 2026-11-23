@@ -26,7 +26,7 @@ const labels={hp:'相手HP',fixed:'判定の固定値',dice:'判定ダイス数'
 let candidates=[],selected=null,context=null,tabId=null,busy=false;
 const panel=()=>document.getElementById('lyc-opponent-picker');
 async function activeTab(){const tab=await window.UlfHost.currentTab();if(!tab?.url?.startsWith('https://udonarium-lycoris.ddns.net/'))throw Error('リコリスのタブを選択してください。');return tab;}
-async function send(payload){const r=await browser.tabs.sendMessage(tabId,{channel:'ulfhamr-lycoris-v1',...payload});if(!r?.ok)throw Error(r?.error||'コマを読み込めませんでした。');return r.data;}
+async function send(payload){const r=await window.UlfHost.send(tabId,payload);if(!r?.ok)throw Error(r?.error||'コマを読み込めませんでした。');return r.data;}
 function aliases(key){const checks=checkAliases(context.compareEnemyKey||(context.compareMental?'ss':'dodge'));return ({hp:['hp','体力'],...checks,defense:['防御','防御力'],resist:['抵抗','抵抗力'],rage:['暴走率','暴走']})[key];}
 function automatic(key){const hits=selected.fields.filter(f=>aliases(key).includes(normalize(f.label))&&parse(f.raw,key)!==null);if(hits.length===1)return hits[0];
  if(key==='dice'){const combined=selected.fields.filter(f=>aliases('fixed').includes(normalize(f.label))&&/d/i.test(f.raw)&&parse(f.raw,'dice')!==null);if(combined.length===1)return combined[0];}return null;}

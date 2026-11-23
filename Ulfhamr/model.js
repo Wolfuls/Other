@@ -492,18 +492,30 @@ const rageSteps=[50,60,70,80,90,100,110,120,130,140,150];
 function rageThresholds(before,after){return rageSteps.filter(x=>before<x&&after>=x);}
 function thresholdTasks(n,activation){
  const tasks=[];
- if([50,70,90].includes(n))tasks.push(n+'%：暴走ロール');
  if(n>=50&&n<=70&&activation==='回復型')tasks.push(n+'%：回復活性');
+ if([50,70,90].includes(n))tasks.push(n+'%：暴走ロール');
  if(n>=100)tasks.push(pendingLabel(n+'%到達：活性・暴走・臨界処理'));
  return tasks;
 }
 function migratePending(state,activation){
- if(state?.pending)state.pending=state.pending.flatMap(text=>{
+ if(!state?.pending||state.pendingRecoveryFirst)return;
+ // Previous releases queued simultaneous tasks as adjacent roll/recovery pairs.
+ for(let i=0;i+1<state.pending.length;i++){
+  const roll=/^(50|70)%：暴走ロール$/.exec(state.pending[i]);
+  if(roll&&state.pending[i+1]===roll[1]+'%：回復活性'){
+   [state.pending[i],state.pending[i+1]]=[state.pending[i+1],state.pending[i]];
+   i++;
+  }
+ }
+ state.pendingRecoveryFirst=true;
+ state.pending=state.pending.flatMap(text=>{
   const old=/^(\d+)%到達：活性・暴走・臨界処理$/.exec(text);
   return old?thresholdTasks(Number(old[1]),activation):[text];
  });
 }
 function appendRagePending(state,before,activation){
+ migratePending(state,activation);
+ state.pendingRecoveryFirst=true;
  state.pending=[...(state.pending||[]),...rageThresholds(before,state.rage).flatMap(n=>thresholdTasks(n,activation))];
 }
 function nextRound(c){if(!isBattle(c.state))throw Error('探索中はラウンドを進めません');const s=clone(c.state);s.round++;s.phase='IN';s.mainUsed=false;for(const b of s.buffs){if(b.startRound&&s.round>=b.startRound)b.active=true;if(b.endRound&&s.round>b.endRound)b.active=false;}return record(c,'ラウンド '+s.round+' 開始',s,{},'round');}

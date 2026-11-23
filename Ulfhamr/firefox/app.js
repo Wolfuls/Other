@@ -3,7 +3,7 @@
 let uiDocument=document;
 const surfaces=new Map([[document,{tab:"actions"}]]), popupTitles={actions:"行動一覧",compare:"期待値",buffs:"盤面の補正"};
 const Y=Ygg,$=s=>uiDocument.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const WINDOWS_FILE='Ulfhamr-Windows-v1.40.zip',WINDOWS_DOWNLOAD='https://wolfuls.github.io/Other/Ulfhamr/downloads/'+WINDOWS_FILE;
+const WINDOWS_FILE='Ulfhamr-Windows-v1.42.zip',WINDOWS_DOWNLOAD='https://wolfuls.github.io/Other/Ulfhamr/downloads/'+WINDOWS_FILE;
 const firefoxMode=!!document.getElementById('lycoris-integration');
 const KEY='ygg-round-v1';let db={version:1,characters:[],activeId:null},storageError='';
 const Theme=UlfTheme,THEME_KEY='ulfhamr-theme-v2',LEGACY_THEME_KEY='ulfhamr-theme-v1';
@@ -102,7 +102,13 @@ function trapInputs(r,attr){
  if(r.action.trapId)return '<p class="usage-note">設置済み／'+(r.action.trapStage==='activate'?'起動：SS命中':'解放：物理命中')+(r.action.trapTarget==='enemy'?'／命中・威力 +2D':'')+'</p>';
  return `<label>設置先<select ${attr('trapTarget')}><option value="">選択してください</option>${[['self','自身'],['ally','他者（味方）'],['enemy','他者（敵）'],['field','場']].map(([v,t])=>`<option value="${v}" ${r.trapTarget===v?'selected':''}>${t}</option>`).join('')}</select></label><label>対象名・場所<input type="text" ${attr('trapLabel')} value="${esc(r.trapLabel||'')}"></label><label>起動条件<input type="text" ${attr('trapTrigger')} value="${esc(r.trapTrigger||'')}" placeholder="空欄なら解放のみ"></label><label>設置結果<select ${attr('trapResult')}><option value="success">成功・設置済みとして保存</option><option value="miss" ${r.trapResult==='miss'?'selected':''}>失敗・コストのみ登録</option></select></label><p class="usage-note">敵への設置のみ物理命中判定。登録後は設置済みの候補から解放・起動を選べます。</p>`;
 }
-function pendingView(char){const pending=char.state.pending||[],traps=char.state.traps||[],actions=Y.trapActions(char);return `<div class="pending-body"><section><h3>未処理のロール・追加処理</h3>${pending.length?pending.map((text,i)=>`<div class="pending-entry"><strong>${esc(Y.pendingLabel(text))}</strong><button class="small" data-do="resolve-pending" data-index="${i}">結果を記録</button></div>`).join(''):'<p class="subtle">未処理の項目はありません。</p>'}<p class="usage-note">ダイスは卓上で振り、結果と増減を記録してください。選んだ項目だけを処理済みにします。</p></section><section><h3>設置済みトラップ</h3>${traps.length?traps.map(t=>`<article class="pending-trap"><b>${esc(t.source.name)}</b><dl><dt>設置先</dt><dd>${esc(t.label)}</dd><dt>起動条件</dt><dd>${esc(t.trigger||'指定なし（解放のみ）')}</dd></dl>${t.target==='enemy'?'<p class="usage-note">敵設置：解放・起動の命中／威力 +2D</p>':''}<div class="row wrap">${actions.filter(a=>a.trapId===t.id).map(a=>{const reason=commandReason(a);return `<button class="small" data-do="add-action" data-id="${esc(a.id)}" ${reason?'disabled':''} title="${esc(reason||'今回の宣言へ追加')}">${a.trapStage==='activate'?'起動（SS）':'解放（物理）'}${reason==='追加済み'?'・追加済み':''}</button>`;}).join('')}</div></article>`).join(''):'<p class="subtle">設置済みのトラップはありません。</p>'}<p class="usage-note">解放・起動は宣言へ追加します。「この宣言を登録」で使用済みになります。</p></section></div>`;}
+function pairedRageRoll(pending,index){
+ if(index<0)return null;
+ const match=/^(50|70)%：回復活性$/.exec(pending[index]);
+ const roll=match&&match[1]+'%：暴走ロール';
+ return roll&&pending[index+1]===roll?roll:null;
+}
+function pendingView(char){const pending=char.state.pending||[],traps=char.state.traps||[],actions=Y.trapActions(char);return `<div class="pending-body"><section><h3>未処理のロール・追加処理</h3>${pending.length?pending.map((text,i)=>pairedRageRoll(pending,i-1)?'':`<div class="pending-entry"><strong>${esc(Y.pendingLabel(text)+(pairedRageRoll(pending,i)?' → 暴走ロール':''))}</strong><button class="small" data-do="resolve-pending" data-index="${i}">結果を記録</button></div>`).join(''):'<p class="subtle">未処理の項目はありません。</p>'}<p class="usage-note">ダイスは卓上で振り、結果と増減を記録してください。選んだ項目だけを処理済みにします。</p></section><section><h3>設置済みトラップ</h3>${traps.length?traps.map(t=>`<article class="pending-trap"><b>${esc(t.source.name)}</b><dl><dt>設置先</dt><dd>${esc(t.label)}</dd><dt>起動条件</dt><dd>${esc(t.trigger||'指定なし（解放のみ）')}</dd></dl>${t.target==='enemy'?'<p class="usage-note">敵設置：解放・起動の命中／威力 +2D</p>':''}<div class="row wrap">${actions.filter(a=>a.trapId===t.id).map(a=>{const reason=commandReason(a);return `<button class="small" data-do="add-action" data-id="${esc(a.id)}" ${reason?'disabled':''} title="${esc(reason||'今回の宣言へ追加')}">${a.trapStage==='activate'?'起動（SS）':'解放（物理）'}${reason==='追加済み'?'・追加済み':''}</button>`;}).join('')}</div></article>`).join(''):'<p class="subtle">設置済みのトラップはありません。</p>'}<p class="usage-note">解放・起動は宣言へ追加します。「この宣言を登録」で使用済みになります。</p></section></div>`;}
 function commandInputs(a){
  const r=commandRow(a),attr=field=>`data-command-field="${field}" data-action-id="${esc(a.id)}"`;
  const fields=[];
@@ -256,9 +262,10 @@ function symptomFields(name){
  return '';
 }
 function symptomDialog(index,key){
+ const paired=pairedRageRoll(c().state.pending,index);
  const choices=symptomOptions(key);
  if(!choices&&!key.endsWith('：回復活性'))return false;
- modal(esc(key),'<form id="symptom-form" data-index="'+index+'" data-key="'+esc(key)+'">'+(choices?symptomSelect('symptom',choices):'')+'<div data-symptom-fields>'+(!choices?symptomFields('回復活性'):'')+'</div><div class="form-actions"><button type="button" data-do="close">キャンセル</button><button class="primary">結果を記録</button></div></form>');
+ modal(esc(key),'<form id="symptom-form" data-index="'+index+'" data-key="'+esc(key)+'">'+(choices?symptomSelect('symptom',choices):'')+'<div data-symptom-fields>'+(!choices?symptomFields('回復活性'):'')+'</div><div class="form-actions"><button type="button" data-do="close">キャンセル</button><button class="primary">'+(paired?'回復を登録して暴走ロールへ':'結果を記録')+'</button></div></form>');
  return true;
 }
 function adjustDialog(resolve=false){const s=c().state,index=Number.isInteger(resolve)?resolve:null,entry=index===null?null:s.pending?.[index];if(index!==null&&entry===undefined){toast('一覧から選び直してください');return;}if(entry&&symptomDialog(index,entry))return;modal(index!==null?'追加処理を記録':'状態を調整',`<form id="adjust-form" data-resolve="${index!==null}" data-pending-index="${index??''}" data-pending-key="${esc(entry??'')}"><p class="subtle" style="margin-bottom:18px">回復・シーンチェック・臨界因子など、実際の増減を入力します。攻撃を受ける場合は「被ダメージ」で装甲・増強軽減を計算できます。</p><div class="form-grid">${input('hp','HP増減',0)}${input('pp','PP増減（回復・直接増減）',0)}${input('rage','暴走率増減',0)}${input('factor','因子増減（Rd）',0)}${input('costPP','消費PP（総消費と暴走に加算）',0,'number','min="0"')}${input('hpMax','セッション最大HP',s.hpMax,'number','min="1"')}${input('ppMax','セッション最大PP',s.ppMax,'number','min="0"')}${abilityUseInputs()}${input('reason','メモ',index!==null?Y.pendingLabel(entry):'状態調整','text','required')}</div><p class="usage-note">SPE・カルマは正数で残り回数を回復、負数で消費します。上限は所持品に設定した使用回数です。この画面のHP直接増減には装甲・増強軽減を適用しません。「PP増減」は総消費PP・暴走率を変更しません。PPを消費する場合は「消費PP」を使います。HP/PPの回復はセッション最大値で止まります。</p>${index!==null?'<p class="warning">暴走・臨界ロール、回復型の活性回復、臨界域の因子獲得は実際の結果を入力してください。</p>':''}<div class="form-actions"><button type="button" data-do="close">キャンセル</button><button class="primary">調整を履歴に登録</button></div></form>`);}
@@ -473,7 +480,10 @@ listen(document,'submit',e=>{e.preventDefault();const f=e.target,d=new FormData(
  else if(f.id==='damage-form'){Y.takeDamage(c(),n('damageRaw'),d.get('damageKind'),String(d.get('damageNote')));}
  else if(f.id==='symptom-form'){
   const char=c(),state=Y.clone(char.state),key=f.dataset.key;
-  Y.completePending(state,Number(f.dataset.index),key);
+  const index=Number(f.dataset.index);
+  if(pairedRageRoll(state.pending,index-1))throw Error('先に回復活性を登録してください');
+  const nextRoll=pairedRageRoll(state.pending,index);
+  Y.completePending(state,index,key);
   const choice=d.get('symptom')||'回復活性',name=d.get('erosion')||choice;
   const critical=criticalOptions(key);
   if(critical&&!critical.includes(choice))throw Error('到達した暴走率に対応する症状を選んでください');
@@ -489,7 +499,13 @@ listen(document,'submit',e=>{e.preventDefault();const f=e.target,d=new FormData(
   if(n('penalty'))state.buffs.push({id:Y.id(),name,target:'self',active:true,endRound:state.round,effects:['hit','dodge'].map(stat=>({stat,flat:-n('penalty'),dice:0,mult:1})),stat:'hit',flat:-n('penalty'),dice:0,mult:1});
   Y.appendRagePending(state,char.state.rage,char.activation);
   const title=key+' ／ '+(choice===name?name:choice+'：'+name);
+  const before=char.state;
   Y.record(char,title,state,{note:[title,d.get('target')].filter(Boolean).join(' ／ '),result:Object.fromEntries(d),spent:cost,gained:gain},'adjust');
+  if(!save()){char.state=before;char.history.pop();return;}
+  render();
+  if(nextRoll)symptomDialog(index,nextRoll);
+  else{$('#modal').close();toast('保存しました');}
+  return;
  }
  else if(f.id==='adjust-form'){const char=c(),s=Y.clone(char.state),cost=n('costPP');if(cost<0||cost>s.pp)throw Error('消費PPは0〜残PPの範囲で指定してください');const gain=Math.floor((s.spent+cost)/5)-Math.floor(s.spent/5);s.hpMax=n('hpMax');s.ppMax=n('ppMax');s.hp=Math.min(s.hpMax,s.hp+n('hp'));s.pp=Math.min(s.ppMax,s.pp-cost+n('pp'));if(s.pp<0)throw Error('PPが0未満になります');s.rage=Math.max(0,s.rage+cost+n('rage'));s.factor+=n('factor')+gain;s.spent+=cost;const deltas={};for(const a of char.actions)if(a.owned&&['SPE','カルマ'].includes(a.group)&&a.useLimit)deltas[a.id]=n('uses-'+a.id);Y.adjustAbilityUses(char,s,deltas);if(f.dataset.resolve==='true')Y.completePending(s,Number(f.dataset.pendingIndex),f.dataset.pendingKey);Y.appendRagePending(s,char.state.rage,char.activation);Y.record(char,String(d.get('reason')),s,{pp:cost,spent:cost,gained:gain,note:String(d.get('reason'))},'adjust');}
  else if(f.id==='buff-form'){const s=Y.clone(c().state),b={id:f.dataset.id,name:String(d.get('name')),target:d.get('target'),stat:d.get('stat'),flat:n('flat'),dice:n('dice'),mult:Number(d.get('mult')),endRound:d.get('endRound')?n('endRound'):null,active:d.has('active')};b.effects=Array.from(f.querySelectorAll('.buff-effect')).map(row=>({stat:row.querySelector('[name=stat]').value,flat:Number(row.querySelector('[name=flat]').value),dice:Number(row.querySelector('[name=dice]').value),mult:Number(row.querySelector('[name=mult]').value)}));if(!b.effects.length||b.effects.some(e=>!e.stat||![e.flat,e.dice,e.mult].every(Number.isFinite)))throw Error('補正値を確認してください');if(!b.name.trim())throw Error('補正名を入力してください');s.buffs=s.buffs.filter(x=>x.id!==b.id);s.buffs.push(b);Y.record(c(),'補正を登録：'+b.name,s,{},'buff');}

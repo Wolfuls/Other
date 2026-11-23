@@ -15,7 +15,17 @@ browser.runtime.onMessage.addListener((m,sender)=>{
   if(localStorage.getItem(m.key)!==m.before)return Promise.resolve({error:'別のウールヴハム画面でデータが更新されました。この画面をバックアップしてからリコリスを再読み込みしてください。'});
   try{localStorage.setItem(m.key,m.value);return Promise.resolve({ok:true});}catch(e){return Promise.resolve({error:'データを保存できませんでした：'+e.message});}
  }
- if(m.type==='context')return Promise.resolve().then(async()=>{if(!sender.tab?.id)throw Error('リコリスの画面内でウールヴハムを開いてください。');const tab=await browser.tabs.get(sender.tab.id);if(!allowed(tab.url))throw Error('リコリスのタブではありません。');return{id:tab.id,url:tab.url};});
+ if(m.type==='context'||m.type==='lycoris')return (async()=>{
+  const id=sender.tab?.id;
+  if(!Number.isInteger(id))throw Error('リコリスの画面内でウールヴハムを開いてください。');
+  const tab=await browser.tabs.get(id);
+  if(!allowed(tab.url))throw Error('リコリスのタブではありません。');
+  if(m.type==='context')return {id,url:tab.url};
+  if(m.tabId!==id)throw Error('対象タブが変わりました。コマを選び直してください。');
+  const requests=['scan','apply','list-sheets','read-opponent','create-token','chat-context','history-notify'];
+  if(!requests.includes(m.payload?.type))throw Error('未対応の連携操作です。');
+  return browser.tabs.sendMessage(id,{...m.payload,channel:'ulfhamr-lycoris-v1'},{frameId:0});
+ })();
 });
 
 // Only the explicit launcher URL is navigated after this extension is ready.
