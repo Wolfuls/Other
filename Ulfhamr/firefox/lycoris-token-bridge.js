@@ -1,6 +1,5 @@
 /* Uses Lycoris's native file import; no page globals or privileged callbacks are exposed.
  * Format/entry point: oron1208/udonarium-lycoris, core/file-storage/file-archiver.ts.
- * Firefox page-realm constructors: MDN /Sharing_objects_with_page_scripts.
  */
 (() => {
 'use strict';
@@ -24,23 +23,17 @@ function create(m){
  if(requests.has(m.requestId))return requests.get(m.requestId);
  if(active)throw Error('別のコマを追加中です。完了してから操作してください。');
  const before=new Set(tokenNodes());
- const bytes=Uint8Array.from(atob(m.archive),x=>x.charCodeAt(0));
- if(bytes[0]!==80||bytes[1]!==75||bytes[2]!==3||bytes[3]!==4)throw Error('コマZIPの形式が不正です。');
- // Construct DOM objects through the Xrayed page window so Firefox page code can read them.
- const transfer=new window.DataTransfer();
- const file=new window.File([bytes],'Ulfhamr-Token.zip',{type:'application/zip'});
- transfer.items.add(file);
- if(transfer.files.length!==1)throw Error('リコリスへ渡すデータを準備できませんでした。');
+ if(!m.archive.startsWith('UEsDB'))throw Error('コマZIPの形式が不正です。');
  active=m.requestId;
- const task=new Promise(resolve=>{
+ const task=new Promise((resolve,reject)=>{
   let ended=false,timer;
-  const finish=status=>{if(ended)return;ended=true;observer.disconnect();clearTimeout(timer);active=null;resolve({status,name:m.name});};
+  const finish=(status,error)=>{if(ended)return;ended=true;observer.disconnect();clearTimeout(timer);active=null;if(error)reject(error);else resolve({status,name:m.name});};
   const inspect=()=>{if(tokenNodes().some(n=>!before.has(n)&&matches(n,m.name)))finish('created');};
   const observer=new MutationObserver(inspect);observer.observe(document.body,{childList:true,subtree:true,characterData:true});
   timer=setTimeout(()=>finish('unconfirmed'),15000);
   try{
-   // Drop on body to avoid unrelated per-token palette drop handlers.
-   document.body.dispatchEvent(new window.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
+   const delivered=!document.dispatchEvent(new CustomEvent('ulfhamr-token-drop',{detail:m.archive,cancelable:true}));
+   if(!delivered){finish(null,Error('Firefox 128以降でリコリスを再読み込みしてから、コマを追加してください。'));return;}
    inspect();
   }catch(e){finish('unconfirmed');}
  });

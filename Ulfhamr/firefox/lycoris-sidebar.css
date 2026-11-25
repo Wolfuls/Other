@@ -4,3 +4,5 @@
 .lyc-map{display:grid;gap:7px}.lyc-map label{font-size:12px}.lyc-map select{display:block;width:100%;padding:5px}.lyc-map small{color:var(--muted)}
 .lyc-mapping{margin:5px 0}.lyc-mapping>summary{padding:6px 4px;font-size:12px}
 .lyc-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}.lyc-actions button{flex:1;font-size:11px;padding:7px 4px}.lyc-help{color:var(--muted)}.lyc-error{color:var(--error-ink)}
+.desktop-room{padding:16px}.desktop-room h2{margin:0 0 8px}.desktop-room>p{margin:6px 0}.desktop-room .lyc-panel{margin:10px 0}.desktop-room [hidden]{display:none!important}
+.lyc-desktop-pair{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:12px}

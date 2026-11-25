@@ -2,6 +2,14 @@
 
 const LY='https://udonarium-lycoris.ddns.net',KEYS=['ygg-round-v1','ulfhamr-theme-v2','ulfhamr-theme-v1'];
 const allowed=url=>{try{return new URL(url).origin===LY;}catch{return false;}};
+async function roomRequest(tabId,payload,stillConnected=()=>true) {
+ const types=['scan','apply','list-sheets','read-opponent','create-token','history-notify'];
+ if(!types.includes(payload?.type))throw Error('未対応の連携操作です。');
+ if(payload.type==='history-notify'&&parseInt((await browser.runtime.getBrowserInfo()).version,10)<128)throw Error('システムメッセージの通知には Firefox 128 以降が必要です。');
+ const tab=await browser.tabs.get(tabId);
+ if(!allowed(tab.url)||!stillConnected())throw Error('接続先の卓が変わりました。リコリスで接続し直してください。');
+ return browser.tabs.sendMessage(tabId,{...payload,channel:'ulfhamr-lycoris-v1'},{frameId:0});
+}
 browser.action.onClicked.addListener(async tab=>{
  try{if(!allowed(tab.url)){await browser.tabs.create({url:LY+'/'});return;}await browser.tabs.sendMessage(tab.id,{channel:'ulfhamr-panel',type:'toggle'},{frameId:0});}
  catch(e){console.error('ウールヴハム：リコリスを再読み込みしてください。',e);}
@@ -22,10 +30,7 @@ browser.runtime.onMessage.addListener((m,sender)=>{
   if(!allowed(tab.url))throw Error('リコリスのタブではありません。');
   if(m.type==='context')return {id,url:tab.url};
   if(m.tabId!==id)throw Error('対象タブが変わりました。コマを選び直してください。');
-  const requests=['scan','apply','list-sheets','read-opponent','create-token','history-notify'];
-  if(!requests.includes(m.payload?.type))throw Error('未対応の連携操作です。');
-  if(m.payload.type==='history-notify'&&parseInt((await browser.runtime.getBrowserInfo()).version,10)<128)throw Error('システムメッセージの通知には Firefox 128 以降が必要です。');
-  return browser.tabs.sendMessage(id,{...m.payload,channel:'ulfhamr-lycoris-v1'},{frameId:0});
+  return roomRequest(id,m.payload);
  })();
 });
 

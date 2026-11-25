@@ -1,12 +1,11 @@
 (() => {
 'use strict';
 let busy=false,last=null;
-const buttons=()=>document.querySelectorAll('[data-do="create-token"]');
+const buttons=()=>(window.UlfhamrLycoris?.documents?.()||[document]).flatMap(doc=>Array.from(doc.querySelectorAll('[data-do="create-token"]')));
 const label=()=>{for(const b of buttons()){b.disabled=busy;b.textContent=busy?'盤面へ追加中…':'リコリスの盤面へ追加';}};
-async function add(){
+async function add(doc){
  if(busy)return;busy=true;label();
- const output=document.querySelector('#token-result');
- const say=text=>{if(output)output.textContent=text;};
+ const say=text=>{const output=doc.querySelector('#token-result');if(output)output.textContent=text;};
  try{
   const tab=await window.UlfHost.currentTab();
   if(!tab?.url||new URL(tab.url).origin!=='https://udonarium-lycoris.ddns.net')throw Error('リコリスのタブを開いた状態で追加してください。');
@@ -25,5 +24,7 @@ async function add(){
  }catch(e){say(/receiving end|Could not establish/i.test(e.message)?'リコリスを再読み込みしてから、もう一度追加してください。':e.message);}
  finally{busy=false;label();}
 }
-document.addEventListener('click',e=>{if(e.target.closest('[data-do="create-token"]'))add();});
+function bind(doc){doc.addEventListener('click',e=>{if(e.target.closest('[data-do="create-token"]'))add(doc);});}
+for(const doc of window.UlfhamrLycoris?.documents?.()||[document])bind(doc);
+window.addEventListener('ulfhamr-surface-ready',e=>bind(e.detail));
 })();

@@ -12,11 +12,14 @@ window.readCharacterXlsx=async function(file,mode){
  const relations=Object.fromEntries(elements(rel,'Relationship').map(e=>[e.getAttribute('Id'),e.getAttribute('Target')]));
  let strings=[];if(zip.file('xl/sharedStrings.xml')){const d=await read('xl/sharedStrings.xml');strings=elements(d,'si').map(si=>elements(si,'t').filter(t=>t.parentElement.localName!=='rPh').map(t=>t.textContent).join(''));}
  const sheets={};
- for(const s of elements(wb,'sheet')){const name=s.getAttribute('name');if(!['キャラシート','進行表','応用技','計算用'].includes(name))continue;const rid=s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');let target=relations[rid];if(!target)continue;target=target.startsWith('/')?target.slice(1):'xl/'+target;const d=await read(target);const cells={};
+ const sheetsWanted=mode==='creatures'?Ygg.creatureSheetNames:mode==='inventory'?['キャラシート']:['キャラシート','進行表','応用技','計算用',...Ygg.creatureSheetNames];
+ for(const s of elements(wb,'sheet')){const name=s.getAttribute('name');if(!sheetsWanted.includes(name))continue;const rid=s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');let target=relations[rid];if(!target)continue;target=target.startsWith('/')?target.slice(1):'xl/'+target;const d=await read(target);const cells={};
  for(const c of elements(d,'c')){const a=c.getAttribute('r'),type=c.getAttribute('t');let value=elements(c,'v')[0]?.textContent;
  if(type==='s')value=strings[Number(value)];else if(type==='inlineStr')value=elements(c,'t').map(x=>x.textContent).join('');
  if(type==='e')value=null;cells[a]={v:value,f:elements(c,'f')[0]?.textContent};}
  sheets[name]=cells;}
- if(mode==='inventory'){if(!sheets['キャラシート'])throw Error('キャラシートのタブがありません');return Ygg.ownedFromCells(sheets['キャラシート']);}return Ygg.fromCells(sheets,file.name,mode);
+ if(mode==='inventory'){if(!sheets['キャラシート'])throw Error('キャラシートのタブがありません');return Ygg.ownedFromCells(sheets['キャラシート']);}
+ if(mode==='creatures')return Ygg.readCreatureSheets(sheets);
+ return Ygg.fromCells(sheets,file.name,mode);
 };
 })();

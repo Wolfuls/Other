@@ -95,6 +95,13 @@ function rulesFingerprint(a){let h=2166136261;for(const x of JSON.stringify(cata
 function upgradeOwned(c){
  const upgraded=[],roundMigrations=[];
  for(const a of c.actions){
+  if(a.owned&&a.rulesRevision===110&&!a.rulesEdited){
+   const preset=catalog.find(p=>p.catalogKey===a.catalogKey);
+   if(preset?.previousPhases && JSON.stringify(a.phases)===JSON.stringify(preset.previousPhases)){
+    a.phases=[...preset.phases];
+    if(typeof a.note==='string')a.note=a.note.replace(/タイミング: [A-Z,]+/,'タイミング: '+preset.phases.filter(p=>p!=='EX').join(','));
+   }
+  }
   if(!a.owned||a.rulesRevision===110||a.rulesEdited){upgraded.push(a);continue;}
   const untouched19=a.rulesRevision===19&&catalog.revision19Signatures?.[a.catalogKey]===rulesFingerprint(a);
   const untouched18=a.rulesRevision!==19&&catalog.legacySignatures?.[a.catalogKey]===rulesFingerprint(a);
@@ -154,7 +161,6 @@ function applyOwnedState(c,rows,after,errors,warnings){
  for(const r of rows){const a=r.action;if(!a.owned)continue;const quantity=Number(r.level||1),remaining=ownedRemaining(c,a);
   if(remaining!==null&&quantity>remaining)errors.push(a.name+'：残数・使用回数が不足しています');
   if(a.missingOwnedCost)errors.push(a.name+'：今回のコストを0以上の整数で入力してください');
-  if(a.main&&Y.isBattle(c.state))after.mainUsed=true;
   if(a.consumable)after.ownedStock[a.id]=(remaining||0)-quantity;
   if(a.useLimit){const key=useKey(a,c.state);after.ownedUses[key]=(after.ownedUses[key]||0)+quantity;}
   if(a.roundLimit&&Y.isBattle(c.state)){const key=a.id+'@round'+c.state.round;after.ownedUses[key]=(after.ownedUses[key]||0)+quantity;}
@@ -162,13 +168,12 @@ function applyOwnedState(c,rows,after,errors,warnings){
  }
  if(rows.some(r=>r.action.owned&&r.action.damageAction)&&rows.filter(r=>r.action.damageAction||r.action.attack).length>1)errors.push('特殊武装のダメージアクションは、他のダメージアクションと併用できません');
 }
-function changePhase(c,phase){if(!['IN','AC','RE','EN'].includes(phase))throw Error('フェイズが不正です');const s=Y.clone(c.state);s.phase=phase;return Y.record(c,'フェイズ変更：'+Y.phases[phase],s,{},'phase');}
 function validateSession(s,fail){
  if(!s){fail();return;}
  for(const prop of ['ownedStock','ownedUses'])if(s[prop]!==undefined){if(!s[prop]||typeof s[prop]!=='object'||Array.isArray(s[prop]))fail();for(const n of Object.values(s[prop]))if(!Number.isInteger(n)||n<0)fail();}
  if(s.condition!==undefined){const x=s.condition;if(!x||typeof x!=='object'||!Number.isInteger(x.hp)||x.hp<0||!Number.isInteger(x.pp)||x.pp<0)fail();}
 }
-return {adjustAbilityUses,ownedCatalog:catalog,ownedGroups:groups,ownedFromCells,mergeOwned,importSession,weaponBonus,applyCondition,ownedRemaining,ownedCountLabel,resourceCopy,upgradeOwned,ownedReason,resolveOwnedRows,applyOwnedState,changePhase,validateSession,ownedUseKey:useKey};
+return {adjustAbilityUses,ownedCatalog:catalog,ownedGroups:groups,ownedFromCells,mergeOwned,importSession,weaponBonus,applyCondition,ownedRemaining,ownedCountLabel,resourceCopy,upgradeOwned,ownedReason,resolveOwnedRows,applyOwnedState,validateSession,ownedUseKey:useKey};
 }
 if(typeof module!=='undefined')module.exports=install;root.YggSessionModel=install;
 })(globalThis);

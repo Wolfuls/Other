@@ -194,6 +194,8 @@ button,a,input,select,textarea,summary{transition:background-color .12s,border-c
 
 .buff-effect{padding:12px 0;border-bottom:1px solid var(--border,#ddd);margin-bottom:12px}.buff-mod{white-space:normal}
 
+#surface-lock-notice{position:fixed;inset:16px 16px auto;z-index:9999;padding:16px;border:1px solid var(--primary,#315d49);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#17382b);box-shadow:0 6px 24px #0003}#surface-lock-notice p{margin:0 0 12px}
+
 /* Per-category commands and visible declaration controls. */
 .action-command-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .action-command{min-width:0;border:1px solid var(--line);border-radius:7px;padding:9px;background:var(--card)}
@@ -243,3 +245,36 @@ button.has-pending{background:#fae3bc;color:#754209;font-weight:800}
 .pending-entry strong{min-width:0;overflow-wrap:anywhere}.pending-entry button{flex-shrink:0}
 .pending-trap{padding:9px;border:1px solid var(--line);border-radius:5px;margin:6px 0}.pending-trap:hover{background:var(--tint)}
 .pending-trap dl{display:grid;grid-template-columns:5em 1fr;gap:3px;margin:5px 0}.pending-trap dt{color:var(--muted)}.pending-trap dd{margin:0;overflow-wrap:anywhere}.pending-trap .row{margin-top:6px}
+
+.round-flow{border-inline-start:3px solid var(--green);padding:2px 0 2px 8px;min-width:0;font-size:12px}
+.round-context,.round-cost{overflow-wrap:anywhere}.round-context b{margin-right:.35em}.round-cost{font-weight:650;color:var(--green)}
+.round-buttons{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.round-buttons button{min-height:27px;line-height:1.3;padding:4px 8px}
+:root[data-theme] .phase-bar button[data-phase="BA"]{--phase-color:#86601d;--phase-pale:#faefce}
+:root[data-theme] .phase-bar button[data-phase="VS"]{--phase-color:#874673;--phase-pale:#f7e4f1}
+:root[data-theme] .phase-bar button[data-phase="RS"]{--phase-color:#266f6c;--phase-pale:#dcf2ef}
+:root[data-theme] .phase-bar button[data-phase="AA"]{--phase-color:#4a5e90;--phase-pale:#e7ecfc}
+.progress-controls>.phase-bar{grid-template-columns:repeat(8,minmax(0,1fr))}
+@media(max-width:390px){.progress-controls>.phase-bar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.actor-picker {
+ display: flex;
+ align-items: end;
+ gap: 8px;
+ margin: 4px 0;
+}
+.actor-picker label { flex: 1; min-width: 0; }
+.actor-picker select { width: 100%; }
+.actor-picker > span { flex: 0 0 auto; padding-bottom: 6px; }
+.creature-settings p { margin: 4px 0; }
+.release-preview {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 8px 22px;
+ margin-top: 12px;
+}
+.release-preview span { display: block; font-size: 0.85em; }
+.release-preview b { font-size: 1.12em; font-variant-numeric: tabular-nums; }
+.release-chance b { font-size: 1.45em; }
+.release-room-picker { margin-block: 8px; }
+.release-room-picker .form-grid { margin-block: 8px; }
+.release-room-picker select { width: 100%; min-width: 0; }

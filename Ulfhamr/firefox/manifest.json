@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "情報拡張装置【ウールヴハム】",
-  "version": "1.0.31",
+  "version": "1.0.35",
   "description": "ユグドラシルRWのセッションを補助します。",
   "browser_specific_settings": {
     "gecko": {
@@ -15,7 +15,8 @@
   },
   "background": {
     "scripts": [
-      "background.js"
+      "background.js",
+      "desktop-link.js"
     ]
   },
   "icons": {
@@ -23,7 +24,8 @@
     "96": "Ulfhamr.svg"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "https://udonarium-lycoris.ddns.net/*"
@@ -44,7 +46,7 @@
     },
     {
       "matches": ["https://udonarium-lycoris.ddns.net/*"],
-      "js": ["lycoris-room-message.js"],
+      "js": ["lycoris-room-message.js", "lycoris-room-token.js"],
       "world": "MAIN",
       "run_at": "document_idle"
     }

@@ -1,10 +1,10 @@
 'use strict';
 (() => {
- const root=document.getElementById('lycoris-integration'),keys=[['hp','HP',['hp']],['pp','PP',['pp']],['rage','暴走率',['暴走率','暴走']],['factor','因子D',['因子d','因子','因子ダイス','因子rd']],['initiative','行動値',['行動値']],['info','情報',['情報']]];
+ const root=document.getElementById('lycoris-integration')||document.getElementById('desktop-lycoris'),keys=[['hp','HP',['hp']],['pp','PP',['pp']],['rage','暴走率',['暴走率','暴走']],['factor','因子D',['因子d','因子','因子ダイス','因子rd']],['initiative','行動値',['行動値']],['info','情報',['情報']]];
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const norm=s=>String(s??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
  let tabId=null,sheet=null,char=null,mapping={},busy=false,savedMaps={};
- root.innerHTML=`<details class="lyc-panel"><summary>リコリスと連携 <span id="lyc-status">未接続</span></summary>
+ root.innerHTML=`<details class="lyc-panel"><summary>リコリスと連携 <span id="lyc-status">コマ未選択</span></summary>
   <div class="lyc-body"><p>リコリスで対象コマのキャラクターシートを一つだけ開いてください。</p>
    <button id="lyc-scan" type="button">開いているコマを確認</button>
    <div id="lyc-details" hidden>
@@ -19,18 +19,19 @@
    <p class="lyc-help">ステータスの変動を部屋の「システム表示先」に送ります。</p><p id="lyc-message" role="status"></p>
   </div></details>`;
  const message=(text,error=false)=>{const el=root.querySelector('#lyc-message');el.textContent=text;el.className=error?'lyc-error':'';};
- async function init(){try{savedMaps=(await browser.storage.local.get('lycorisMappings')).lycorisMappings||{};}catch(e){} }
+ async function init(){try{savedMaps=await window.UlfHost.readMappings();}catch(e){message('項目の対応付けを読み込めませんでした。',true);} }
  const mapKey=()=>char&&sheet?.name?char.id+'|'+sheet.name:'';
+ const availableKeys=()=>keys.filter(([key])=>Object.hasOwn(char?.values||{},key));
  function draw(){
   const out=root.querySelector('#lyc-details');
   out.hidden=!sheet||!char;
-  root.querySelector('#lyc-status').textContent=out.hidden?'未接続':'確認済み';
+  root.querySelector('#lyc-status').textContent=out.hidden?'コマ未選択':'コマ確認済み';
   if(out.hidden)return;
   out.querySelector('#lyc-char-name').textContent=char.name;
   out.querySelector('#lyc-sheet-name').textContent=sheet.name;
-  out.querySelector('.lyc-map').innerHTML=keys.map(([key,label])=>`<label>${label}<select data-map="${key}"><option value="">反映しない</option>${sheet.rows.map(row=>`<option value="${esc(row.id)}" ${mapping[key]===row.id?'selected':''}>${esc(row.label)}（${esc(row.value)}）</option>`).join('')}</select><small>こちら：${esc(char.values[key])}</small></label>`).join('');
+  out.querySelector('.lyc-map').innerHTML=availableKeys().map(([key,label])=>`<label>${label}<select data-map="${key}"><option value="">反映しない</option>${sheet.rows.map(row=>`<option value="${esc(row.id)}" ${mapping[key]===row.id?'selected':''}>${esc(row.label)}（${esc(row.value)}）</option>`).join('')}</select><small>こちら：${esc(char.values[key])}</small></label>`).join('');
  }
- function choices(){const result=[];const used=new Set();for(const [key] of keys){const id=mapping[key];if(!id)continue;if(used.has(id))throw Error('同じコマの項目を複数選択しています。');used.add(id);const row=sheet.rows.find(r=>r.id===id);if(!row)throw Error('項目が変わりました。再確認してください。');result.push({key,row});}if(!result.length)throw Error('反映する項目を一つ以上選んでください。');return result;}
+ function choices(){const result=[];const used=new Set();for(const [key] of availableKeys()){const id=mapping[key];if(!id)continue;if(used.has(id))throw Error('同じコマの項目を複数選択しています。');used.add(id);const row=sheet.rows.find(r=>r.id===id);if(!row)throw Error('項目が変わりました。再確認してください。');result.push({key,row});}if(!result.length)throw Error('反映する項目を一つ以上選んでください。');return result;}
  async function currentTab(){const tab=await window.UlfHost.currentTab();if(!tab||!tab.url||!tab.url.startsWith('https://udonarium-lycoris.ddns.net/'))throw Error('リコリスのタブを開いた状態で操作してください。');return tab;}
  async function send(id,payload){try{const result=await window.UlfHost.send(id,payload);if(!result?.ok)throw Error(result?.error||'接続できませんでした。');return result.data;}catch(e){if(/receiving end|Could not establish|Receiving end/i.test(e.message))throw Error('リコリスのページを再読み込みしてから、もう一度お試しください。');throw e;}}
  async function scan(){
@@ -38,10 +39,10 @@
   const tab=await currentTab(),fresh=await send(tab.id,{type:'scan'});if(!fresh.name)throw Error('対象コマの名前を確認できません。キャラクターシートの基本情報を確認してください。');if(!fresh.rows.length)throw Error('編集可能な数値項目が見つかりません。コマのシートを確認してください。');
   if(current.id!==char?.id||tab.id!==tabId||fresh.id!==sheet?.id||fresh.name!==sheet?.name)root.querySelector('.lyc-mapping').open=false;
   char=current;tabId=tab.id;sheet=fresh;mapping={};const saved=savedMaps[mapKey()]||{};
-  for(const [key,,aliases] of keys){const wanted=saved[key]?[norm(saved[key])]:aliases;let matches=fresh.rows.filter(r=>wanted.includes(norm(r.label)));if(!matches.length)matches=fresh.rows.filter(r=>aliases.includes(norm(r.label)));if(matches.length===1)mapping[key]=matches[0].id;}
+  for(const [key,,aliases] of availableKeys()){const wanted=saved[key]?[norm(saved[key])]:aliases;let matches=fresh.rows.filter(r=>wanted.includes(norm(r.label)));if(!matches.length)matches=fresh.rows.filter(r=>aliases.includes(norm(r.label)));if(matches.length===1)mapping[key]=matches[0].id;}
   draw();message('コマを確認しました。');
  }
- async function storeMapping(){const key=mapKey();if(!key)return;const labels={};for(const [field,id] of Object.entries(mapping)){const row=sheet.rows.find(r=>r.id===id);if(row&&sheet.rows.filter(r=>r.label===row.label).length===1)labels[field]=row.label;}savedMaps[key]=labels;await browser.storage.local.set({lycorisMappings:savedMaps});}
+ async function storeMapping(){const key=mapKey();if(!key)return;const labels={};for(const [field,id] of Object.entries(mapping)){const row=sheet.rows.find(r=>r.id===id);if(row&&sheet.rows.filter(r=>r.label===row.label).length===1)labels[field]=row.label;}savedMaps[key]=labels;await window.UlfHost.writeMappings(savedMaps);}
  async function run(type){
   if(!sheet||!char)throw Error('先に開いているコマを確認してください。');const tab=await currentTab();if(tab.id!==tabId)throw Error('対象のタブが変わりました。コマをもう一度確認してください。');
   const selected=choices(),current=window.UlfhamrLycoris.snapshot();if(!current||current.id!==char.id)throw Error('ウールヴハムのキャラクターが変わりました。コマをもう一度確認してください。');
@@ -57,8 +58,11 @@
  root.addEventListener('change',e=>{const key=e.target.dataset.map;if(!key)return;mapping[key]=e.target.value;storeMapping().catch(()=>message('項目の対応付けを保存できませんでした。',true));});
  root.addEventListener('click',async e=>{const id=e.target.id;if(!['lyc-scan','lyc-import','lyc-export'].includes(id)||busy)return;busy=true;try{message('確認中…');if(id==='lyc-scan')await scan();else await run(id==='lyc-import'?'import':'export');}catch(error){message(error.message||String(error),true);}finally{busy=false;}});
  let notificationQueue=Promise.resolve();
- window.addEventListener('ulfhamr-history-notify',e=>{const event=e.detail;if(!root.querySelector('#lyc-notify').checked)return;notificationQueue=notificationQueue.then(async()=>{
-  try{const tab=await currentTab();const result=await send(tab.id,{type:'history-notify',requestId:event.id,text:event.text});message('「'+result.tabName+'」へ通知しました。');}
+ function resetSheet(){tabId=null;sheet=null;char=null;mapping={};draw();message('');}
+ window.addEventListener('ulfhamr-room-changed',resetSheet);
+ window.addEventListener('ulfhamr-actor-changed',resetSheet);
+ window.addEventListener('ulfhamr-history-notify',e=>{const event=e.detail;if(!root.querySelector('#lyc-notify').checked)return;const capture=currentTab().then(tab=>({tab}),error=>({error}));notificationQueue=notificationQueue.then(async()=>{
+  try{const target=await capture;if(target.error)throw target.error;const result=await send(target.tab.id,{type:'history-notify',requestId:event.id,text:event.text});message('「'+result.tabName+'」へ通知しました。');}
   catch(error){message('チャット通知：'+error.message+' ウールヴハムには保存済みです。',true);root.querySelector('details').open=true;}
  });});
  init();

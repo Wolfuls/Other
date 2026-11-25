@@ -4,61 +4,63 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const id=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const labels={hp:'HP',pp:'PP',rage:'暴走率',factor:'因子',spent:'総消費PP',hit:'命中',dodge:'回避',ss:'SS',melee:'格闘',weapon:'武器',power:'能力',defense:'防御',resist:'抵抗',initiative:'行動値',precision:'精度',spec:'スペック'};
 const skillNames=['力技','威圧','観察眼','察知','知識','技術','隠密','俊敏','話術','読心','閃き','幸運'];
-const phases={IN:'イニシアティブ',AC:'アクション',RE:'リアクション',EN:'エンド',EX:'探索'};
-const all=['IN','AC','RE','EN','EX'];
+const phases={IN:'イニシアティブ',BA:'ビフォーアクション',AC:'アクション宣言',RE:'リアクション宣言',VS:'対抗宣言',RS:'リザルト',AA:'アフターアクション',EN:'エンド',EX:'探索'};
 const action=(id,name,pp,phases,note,extra={})=>({id,name,pp,hp:0,factor:0,rage:0,phases,note,group:'AE',...extra});
 const catalog=[
+action('release-check','解除判定',0,['BA','AA'],'自力で付与効果の解除を試みる。対象の応用技ごとに判定。',{group:'基本行動'}),
+action('misfire','暴発攻撃',0,['AC'],'制御異常の失敗で通常行動を置換。対象と使用する攻撃は卓上で決定。',{group:'基本行動',main:true}),
 action('melee','格闘攻撃',0,['AC'],'格闘攻撃力で攻撃。',{group:'基本行動',main:true,attack:'melee'}),
 action('weapon','武器攻撃',0,['AC'],'武器攻撃力で攻撃。',{group:'基本行動',main:true,attack:'weapon'}),
 action('dodge','通常回避',0,['RE'],'回避判定を行う。',{group:'基本行動'}),
 action('sense','精神回避',0,['RE'],'SSで対抗判定を行う。',{group:'基本行動'}),
 ...skillNames.map((name,i)=>action('explore-skill-'+i,name,0,['EX'],'探索技能の判定。必要に応じてAEやバーストを組み合わせます。',{group:'基本行動',explorationSkill:name})),
 action('explore-precision','能力精度',0,['EX'],'能力精度による探索判定。使用の可否はGMと相談します。',{group:'基本行動',explorationSkill:'能力精度'}),
-action('con','コンセントレイション',1,['IN','AC','RE','EX'],'1Lvにつき固定値+1。合計10Lv、装甲は5Lvまで。',{level:true,max:10,target:'hit',targets:['hit','dodge','ss','damage','initiative','defense','resist','skill']}),
-action('boost','ブースト',3,['AC','RE','EX'],'1Lvにつき判定+1D6。ダメージ・行動値・装甲には不可。',{level:true,target:'hit',targets:['hit','dodge','ss','skill']}),
-action('yell','エール',3,['AC','RE','EX'],'他者の判定に+1D6。重ね掛け不可。'),
+action('explore-double-factor','倍差因子を獲得',0,['EX'],'目標値8以上の技能判定、または対抗技能判定で倍差成功したとき、因子を1 Rd獲得。卓上で結果が出た後に登録します。',{group:'基本行動',max:1}),
+action('con','コンセントレイション',1,['IN','BA','AC','RE','VS','EX'],'1Lvにつき固定値+1。合計10Lv、装甲は5Lvまで。',{level:true,max:10,target:'hit',targets:['hit','dodge','ss','damage','initiative','defense','resist','skill']}),
+action('boost','ブースト',3,['BA','AC','RE','VS','EX'],'1Lvにつき判定+1D6。ダメージ・行動値・装甲には不可。',{level:true,target:'hit',targets:['hit','dodge','ss','skill']}),
+action('yell','エール',3,['BA','RE','VS','EX'],'他者の判定に+1D6。重ね掛け不可。'),
 action('heavy','重撃',1,['AC'],'異能者専用。通常攻撃と応用技を併用。攻撃発動とは併用不可。'),
-action('head','ヘッドショット',2,['AC'],'命中固定値を半減、ダメージ+1D6。精神発動・全体攻撃とは併用不可。'),
+action('head','ヘッドショット',2,['AC','VS'],'命中固定値を半減、ダメージ+1D6。精神発動・全体攻撃とは併用不可。'),
 action('ko','ノックアウト',3,['AC'],'NPCのHP条件を満たす攻撃で気絶判定を発生させる。'),
-action('mercy','手加減',1,['AC'],'装甲を適用する前のダメージを半減。'),
+action('mercy','手加減',1,['AC','VS'],'装甲を適用する前のダメージを半減。'),
 action('hold','ホールド',3,['AC'],'ホールドを付与。通常攻撃・攻撃発動とは併用不可。',{main:true}),
 action('squeeze','締め付け',1,['AC'],'ホールド対象へ格闘攻撃。威力半減。',{main:true,attack:'melee'}),
 action('throw','投げ飛ばし',1,['AC'],'ホールド対象を含む1〜2人に格闘攻撃。その後ホールド解除。',{main:true,attack:'melee'}),
 action('overclock','オーバークロック',0,['AC'],'対応する特殊武装を強化。使用後の故障ロールを行う。'),
-action('abandonDodge','回避放棄',0,['RE'],'このリアクションの回避を自動失敗する。'),
+action('abandonDodge','回避放棄',0,['RE','VS'],'このリアクションの回避を自動失敗する。'),
 action('cover','カバーリング',1,['RE'],'他者への物理攻撃を肩代わり。自身の回避不可。'),
-action('counter','カウンター',1,['RE'],'倍差回避に成功した場合のみ。攻撃の消費を別途追加する。'),
-action('painful','ペインフル',4,['RE'],'回避放棄またはカバー後、HP1以上で宣言。1バトル1回。',{limit:'battle'}),
+action('counter','カウンター',1,['RS'],'倍差回避に成功した場合のみ。攻撃の消費を別途追加する。'),
+action('painful','ペインフル',4,['RS'],'回避放棄またはカバー後、HP1以上で宣言。1バトル1回。',{limit:'battle'}),
 action('scan','強度感知',1,['IN','AC','EX'],'観察眼または察知で対象のステータスを確認。'),
-action('wait','待機',0,['IN','AC'],'行動順を最後へ。最遅ユニットは宣言不可。1R1回。',{limit:'round'}),
+action('wait','待機',0,['IN','BA'],'行動順を最後へ。最遅ユニットは宣言不可。1R1回。',{limit:'round'}),
 action('leave','離脱',0,['AC'],'バトルから離脱。攻撃行動とは併用不可。',{main:true}),
 action('join','参戦',0,['IN'],'バトルに途中参加する。'),
 action('joinAttack','参戦攻撃',3,['AC'],'参戦ラウンドに他者を対象とした行動をする場合。'),
 action('skip','行動放棄',0,['AC'],'HP・PPを1回復。次ラウンドの行動値+4。他行動と併用不可。',{main:true,recoverHP:1,recoverPP:1}),
 action('focus','集束',0,['IN','AC','RE'],'応用技との併用必須。空き枠分だけ精度上昇。1R1回。',{limit:'round'}),
-action('supply','供給',1,['AC'],'マスター専用。消費PP分だけクリーチャーHP回復。',{level:true}),
+action('supply','供給',1,['AC','EN'],'マスター専用。消費PP分だけクリーチャーHP回復。',{level:true}),
+action('convert','転換',0,['IN','BA','AC','RE','VS','RS','AA','EN','EX'],'この宣言のPPをすべて自分のHPに置き換えます。総消費PP・暴走率には加算しません。'),
+action('guardCreature','守護',1,['RE'],'他者への物理攻撃を肩代わり。残りHPを超えたダメージは守護対象へ。'),
 action('surprise','不意打ち',2,['EX'],'隠密対察知。物理防御半減。戦闘開始前のみ。',{main:true}),
 action('instant','瞬殺',3,['EX'],'力技または技術。成否・目標値はGM判断。',{main:true}),
 action('aid','応急処置',1,['EX'],'知識または技術。達成値に応じた回復量を手動調整で登録。',{main:true}),
 action('revive','蘇生',3,['EX'],'知識または技術で判定。成功後の2D6回復を手動調整で登録。',{main:true}),
-...['怪力乱心','臥薪嘗胆','才気煥発','明鏡止水','画竜点睛','電光石火','運否天賦'].map((name,i)=>action('replace'+i,name,0,['AC','RE','EX'],'残PP÷2（切捨て）。固定値を対応パラメータで置換。合計2回/セッション。残PP3以下は不可。',{replace:i,limit:'session2'})),
-action('hpB','HP回復バースト',0,['AC','RE','EN','EX'],'1因子につきHPを1D6回復。実際の出目を入力して登録。',{group:'バースト',factor:1,level:true,roll:'hp',rollDice:1}),
-action('ppB','PP回復バースト',0,['AC','RE','EN','EX'],'1因子につきPPを1D6回復。PP回復は総消費を減らさない。',{group:'バースト',factor:1,level:true,roll:'pp',rollDice:1}),
+...['怪力乱心','臥薪嘗胆','才気煥発','明鏡止水','画竜点睛','電光石火','運否天賦'].map((name,i)=>action('replace'+i,name,0,['BA','AC','RE','VS','EX'],'残PP÷2（切捨て）。固定値を対応パラメータで置換。合計2回/セッション。残PP3以下は不可。',{replace:i,limit:'session2'})),
+action('hpB','HP回復バースト',0,['EN','EX'],'1因子につきHPを1D6回復。実際の出目を入力して登録。',{group:'バースト',factor:1,level:true,roll:'hp',rollDice:1}),
+action('ppB','PP回復バースト',0,['EN','EX'],'1因子につきPPを1D6回復。PP回復は総消費を減らさない。',{group:'バースト',factor:1,level:true,roll:'pp',rollDice:1}),
 action('suppressB','抑制バースト',0,['EN','EX'],'2因子につき暴走率を1D6減少。',{group:'バースト',factor:2,level:true,roll:'rageDown',rollDice:1}),
 action('rageB','暴走バースト',0,['IN','EX'],'1因子につき暴走率を2D6上昇。',{group:'バースト',factor:1,level:true,roll:'rage',rollDice:2}),
-action('checkB','判定バースト',0,['AC','RE','EX'],'1因子につき判定+1D6。',{group:'バースト',factor:1,level:true,target:'hit',targets:['hit','dodge','ss','skill']}),
-action('releaseB','解除バースト',0,all,'1因子につき対象の応用技効果を1つ強制解除。',{group:'バースト',factor:1,level:true}),
-action('awakeB','気絶復活バースト',0,all.filter(p=>p!=='RE'),'現在HPに2D6を加算。気絶状態を解除。',{group:'バースト',factor:2,roll:'hp',rollDice:2}),
-action('dyingB','瀕死復活バースト',0,all.filter(p=>p!=='RE'),'HPを0に戻した後、2D6回復。',{group:'バースト',factor:3,roll:'revive',rollDice:2}),
-action('deathB','即死復活バースト',0,all.filter(p=>p!=='RE'),'HPを0に戻した後、2D6回復。回復B併用不可。',{group:'バースト',factor:4,roll:'revive',rollDice:2}),
-action('activateB','発動バースト',0,['AC','RE'],'AE併用不可。効果の無視は補正欄の有効/無効で管理。',{group:'バースト',factor:1}),
-action('linkB','連携バースト',0,['AC','RE'],'味方への1アクション。攻撃等の禁止行動に注意。別途その行動を追加。',{group:'バースト',factor:1})
+action('checkB','判定バースト',0,['BA','AC','RE','VS','EX'],'1因子につき判定+1D6。',{group:'バースト',factor:1,level:true,target:'hit',targets:['hit','dodge','ss','skill']}),
+action('releaseB','解除バースト',0,['EN','EX'],'1因子につき対象の応用技効果を1つ強制解除。',{group:'バースト',factor:1,level:true}),
+action('awakeB','気絶復活バースト',0,['EN','EX'],'現在HPに2D6を加算。気絶状態を解除。',{group:'バースト',factor:2,roll:'hp',rollDice:2}),
+action('dyingB','瀕死復活バースト',0,['EN','EX'],'HPを0に戻した後、2D6回復。',{group:'バースト',factor:3,roll:'revive',rollDice:2}),
+action('deathB','即死復活バースト',0,['EN','EX'],'HPを0に戻した後、2D6回復。回復B併用不可。',{group:'バースト',factor:4,roll:'revive',rollDice:2}),
+action('activateB','発動バースト',0,['BA'],'自身のメインBA開始時。メインRS終了までAEを使用できず、常時・バースト・例外を除く自身への効果を無視。',{group:'バースト',factor:1}),
+action('linkB','連携バースト',0,['BA','AC','RE'],'味方への1アクション。攻撃等の禁止行動に注意。別途その行動を追加。',{group:'バースト',factor:1})
 ];
-// AC permits only check and activation bursts; keep other timings unchanged.
-for(const a of catalog)if(a.group==='バースト'&&!['checkB','activateB'].includes(a.id))a.phases=a.phases.filter(p=>p!=='AC');
 function emptyCharacter(name='新しいキャラクター'){
  const stats={hpMax:30,ppMax:30,hit:10,hitDice:1,dodge:10,dodgeDice:1,ss:8,ssDice:1,melee:2,meleeFlat:0,weapon:2,weaponFlat:0,power:3,powerFlat:0,defense:3,resist:3,initiative:6,precision:6,spec:3,params:[6,6,6,6,6,6,6],skills:Object.fromEntries(skillNames.map(x=>[x,6]))};
- const state={hp:30,pp:30,rage:30,factor:0,spent:0,hpMax:30,ppMax:30,round:1,phase:'AC',buffs:[],usage:{},mainUsed:false,opponent:{name:'比較対象',fixed:10,dice:1,defense:3,resist:3,hp:30,rage:0},pending:[]};
+ const state={hp:30,pp:30,rage:30,factor:0,spent:0,hpMax:30,ppMax:30,round:1,phase:'IN',buffs:[],usage:{},mainUsed:false,opponent:{name:'比較対象',fixed:10,dice:1,defense:3,resist:3,hp:30,rage:0},pending:[]};
  return {id:id(),name,activation:'反応型',stats,actions:[],source:'手動作成',state,initial:clone(state),history:[]};
 }
 function fromCells(sheets,filename,mode='progress'){
@@ -99,6 +101,8 @@ function fromCells(sheets,filename,mode='progress'){
  const pressure=specPressure(c);
  c.stats.spec+=pressure;
  c.specImport={version:2,pressureIncluded:pressure};
+ const creatures=api.readCreatureSheets(sheets);
+ if(creatures.length)c.creatureTemplates=creatures;
  api.importSession(c,sheets,mode);setBP(c,c.state.bp,{initial:true,previousPPBonus:0});c.importMode=mode;c.importedAt=new Date().toISOString();return c;
 }
 // Inspect cached results and known allocation relationships; never execute workbook formulas.
@@ -159,7 +163,7 @@ function detectBPSheet(sheet,c){
  config.damageIncluded=['melee','weapon','power'].every(k=>config[k+'Included']===true);
  return{version:1,flag:['ON','OFF'].includes(flag)?flag:'未判定',config,items};
 }
-function activation(c,state=c.state){const lv=Math.max(0,Math.min(3,Math.floor((state.rage-40)/10)));return{lv,dice:state.rage>=90?2:state.rage>=80?1:0};}
+function activation(c,state=c.state){if(c.creature)return {lv:0,dice:0};const lv=Math.max(0,Math.min(3,Math.floor((state.rage-40)/10)));return{lv,dice:state.rage>=90?2:state.rage>=80?1:0};}
 function bpConfig(state){return{enabled:false,statsIncluded:false,damageIncluded:false,defenseIncluded:true,ppIncluded:true,...state.bp};}
 function bpIncluded(b,key){return b[key+'Included']!==undefined?b[key+'Included']:['hit','dodge','initiative'].includes(key)?b.statsIncluded:b.damageIncluded;}
 function bpBonuses(c,state=c.state){
@@ -189,20 +193,21 @@ function damageTaken(c,raw,kind='physical'){
  if(!['physical','mental','ignore'].includes(kind))throw Error('ダメージ種別が不正です');
  const armor=kind==='ignore'?0:effective(c,kind==='mental'?'resist':'defense').fixed;
  const reduction=damageReduction(c),damage=reduceDamage(raw,armor,reduction);
- return{raw,armor,reduction,damage,afterHP:c.state.hp-damage,kind};
+ return{raw,armor,reduction,damage,afterHP:c.creature?Math.max(0,c.state.hp-damage):c.state.hp-damage,kind};
 }
-function takeDamage(c,raw,kind,note=''){
+function takeDamage(c,raw,kind,note='',release={}){
  const result=damageTaken(c,raw,kind),s=clone(c.state);s.hp=result.afterHP;
+ if(result.damage>0&&release.eligible!==false)api.markReleaseDamage(s,release.excludeGroup);
  return record(c,'被ダメージ '+result.damage,s,{...result,note},'damage');
 }
-function modifiers(c,key,target='self',state=c.state){let flat=0,dice=0,mult=1;for(const group of state.buffs){for(const effect of (group.effects||[group])){const b={...group,...effect};if(b.active!==false&&(b.target===target||b.target==='both')&&(b.stat===key||b.stat==='allChecks'&&['hit','dodge','ss','skill'].includes(key)||b.stat==='damage'&&['melee','weapon','power','damage'].includes(key))){flat+=Number(b.flat)||0;dice+=Number(b.dice)||0;mult*=Number(b.mult??1);}}}return{flat,dice,mult};}
+function modifiers(c,key,target='self',state=c.state){let flat=0,dice=0,mult=1;for(const group of state.buffs){if(target==='self'&&!group.burstException&&(state.turns||[]).some(t=>t.activation))continue;for(const effect of (group.effects||[group])){const b={...group,...effect};if(b.active!==false&&(b.target===target||b.target==='both')&&(b.stat===key||b.stat==='allChecks'&&['hit','dodge','ss','skill'].includes(key)||b.stat==='damage'&&['melee','weapon','power','damage'].includes(key))){flat+=Number(b.flat)||0;dice+=Number(b.dice)||0;mult*=Number(b.mult??1);}}}return{flat,dice,mult};}
 function specPressure(c){return c.actions.reduce((sum,a)=>sum+(Number.isFinite(a.spec)&&a.spec<0?-a.spec:0),0);}
 function effective(c,key,state=c.state){const a=activation(c,state),bp=bpBonuses(c,state),m=modifiers(c,key,'self',state);let flat=(c.stats[key]||0)+(bp[key]||0),dice=c.stats[key+'Dice']||0;const attack=['melee','weapon','power'].includes(key);
  if(attack){dice=(c.stats[key]||0)+bp[key+'Dice'];flat=c.stats[key+'Flat']||0;if(c.activation==='増強型')flat+=a.lv;}
  if(['hit','dodge','ss'].includes(key)){dice+=a.dice;if(c.activation==='反応型')flat+=a.lv;}
  if(key==='spec'&&c.activation==='覚醒型')flat+=a.lv;
  if(key==='initiative'&&c.activation==='感覚型')flat+=a.lv;
- return{fixed:Math.floor((flat+m.flat)*m.mult)-(key==='spec'?specPressure(c):0),dice:Math.max(0,dice+m.dice)};
+ return{fixed:Math.floor((flat+m.flat)*m.mult)-(key==='spec'?specPressure(c)+api.creaturePressure(state):0),dice:Math.max(0,dice+m.dice)};
 }
 function techniqueEffects(a){return (Array.isArray(a.effects)?a.effects.join(' / '):String(a.note||'').split('：')[0]).normalize('NFKC');}
 function hasCharge(a){return a.group==='応用技'&&!a.chargeStep&&!isTrap(a)&&/チャージ/.test(techniqueEffects(a));}
@@ -227,15 +232,15 @@ function applyTraps(c,rows,after,errors){
  traps.push({id:id(),source:clone(a),target:r.trapTarget,label,trigger:String(r.trapTrigger||''),values});}
  }after.traps=traps;
 }
-function allActions(c){return [...c.actions,...catalog,...chargeActions(c),...trapActions(c)];}
+function allActions(c){return [...c.actions,...catalog,...chargeActions(c),...trapActions(c)].filter(a=>api.actorAction(c,a)).map(a=>api.creatureAction(c,a));}
 function resolveDeclarationRows(c,rows){
- const resolved=api.resolveOwnedRows(c,rows);
- if(!resolved.some(r=>r.action.trapId||r.action.chargeStep))return resolved;
+ const resolved=api.resolveOwnedRows(c,c.creature?rows.map(r=>({...r,action:api.creatureAction(c,r.action)})):rows);
+ if(!resolved.some(r=>!r.registeredCheck&&(r.action.trapId||r.action.chargeStep)))return resolved;
  const generated=new Map([
   ...(resolved.some(r=>r.action.trapId)?trapActions(c):[]),
   ...(resolved.some(r=>r.action.chargeStep)?chargeActions(c):[])
  ].map(a=>[a.id,a]));
- return resolved.map(r=>r.action.trapId||r.action.chargeStep?{...r,action:generated.get(r.action.id)||r.action}:r);
+ return resolved.map(r=>!r.registeredCheck&&(r.action.trapId||r.action.chargeStep)?{...r,action:generated.get(r.action.id)||r.action}:r);
 }
 function chargeReason(c,a){
  const current=c.state.charge;
@@ -287,11 +292,16 @@ function explorationInputs(c,rows=[]){
 }
 function ppBudget(c,rows,desperate=0){
  rows=resolveDeclarationRows(c,rows);const total=rows.reduce((n,r)=>n+(declaredPP(r,c.state)||0),0),limit=desperateLimit(c,rows),credit=Math.min(Math.max(0,Number(desperate)||0),limit),actual=total-credit;
- const required=Math.max(Number(desperate)||0,total-c.state.pp,0);
- return {total,actual,limit,required,canFund:required<=limit,error:actual>c.state.pp?'実消費PP '+actual+' / 現在PP '+c.state.pp+'（'+(actual-c.state.pp)+'不足）':''};
+ const available=c.state.pp-api.reserved(c.state,'pp'),required=Math.max(Number(desperate)||0,total-available,0);
+ if(c.creature&&api.conversion(rows)){
+  const hp=rows.reduce((n,r)=>n+(r.action.hp||0)*(r.level||1),total),availableHP=c.state.hp-api.reserved(c.state,'hp');
+  return {total,actual:0,limit,required:0,canFund:false,error:hp>availableHP?'転換後の消費HP '+hp+' / 使用可能HP '+availableHP+'（'+(hp-availableHP)+'不足）':''};
+ }
+ return {total,actual,limit,required,canFund:required<=limit,error:actual>available?'実消費PP '+actual+' / 使用可能PP '+available+'（'+(actual-available)+'不足）':''};
 }
 function declarationLevelLimit(c,rows,row,field,desperate=0){
- const other=rows.filter(r=>r!==row),available=c.state.pp+Math.max(0,Number(desperate)||0)-other.reduce((n,r)=>n+(declaredPP(r,c.state)||0),0),a=row.action;
+ const other=rows.filter(r=>r!==row),convert=c.creature&&api.conversion(rows),key=convert?'hp':'pp';
+ const available=c.state[key]-api.reserved(c.state,key)+Math.max(0,Number(desperate)||0)-other.reduce((n,r)=>n+(declaredPP(r,c.state)||0)+(convert?(r.action.hp||0)*(r.level||1):0),0),a=row.action;
  if(field==='chargeLevel')return Math.max(0,Math.floor((available-(declaredPP({...row,chargeLevel:1},c.state)||0))/2)+1);
  if(field==='creationPP')return Math.max(0,Math.min(10,available-(declaredPP({...row,creationPP:1},c.state)||0)+1));
  return a.pp>0&&!a.owned&&a.replace===undefined?Math.max(0,Math.min(a.max||100,Math.floor((available-(hasCharge(a)?2*((row.chargeLevel??1)-1):0))/a.pp))):a.max||100;
@@ -328,7 +338,7 @@ function declaredValue(c,key,rows=[],extra={}){
  rows=resolveDeclarationRows(c,rows);
  const skill=key.startsWith('skill:'),attack=['melee','weapon','power'].includes(key);
  let value;
- if(skill){const name=key.slice(6),m=modifiers(c,'skill'),a=activation(c);const specific=modifiers(c,key);m.flat+=specific.flat;m.dice+=specific.dice;m.mult*=specific.mult;const base=name==='能力精度'?c.stats.precision:c.stats.skills[name]||0;value={fixed:Math.floor((base+(c.activation==='感覚型'?a.lv:0)+m.flat)*m.mult),dice:Math.max(0,1+a.dice+m.dice)};}
+ if(skill){const name=key.slice(6),m=modifiers(c,'skill'),a=activation(c);const specific=modifiers(c,key);m.flat+=specific.flat;m.dice+=specific.dice;m.mult*=specific.mult;const base=name==='能力精度'?c.stats.precision:c.stats.skills[name]||0;value={fixed:Math.floor((base+(c.activation==='感覚型'?a.lv:0)+m.flat)*m.mult),dice:Math.max(0,1+a.dice+m.dice+(c.creature?.type==='探索型'?1:0))};}
  else value=effective(c,key);
  const trapped=rows.find(r=>r.action.trapId&&r.action.trapValues?.[key]);if(trapped)value=clone(trapped.action.trapValues[key]);
  value.fixed+=Number(extra.fixed||0);value.dice+=Number(extra.dice||0);
@@ -336,8 +346,8 @@ function declaredValue(c,key,rows=[],extra={}){
  if(rows.some(r=>r.action.id==='head')){if(['hit','ss'].includes(key))value.fixed=Math.floor(value.fixed/2);if(attack)value.dice++;}
  const replace=rows.find(r=>r.action.replace!==undefined);if(replace&&['hit','ss'].includes(key))value.fixed=c.stats.params[replace.action.replace];
  const release=rows.find(r=>r.action.chargeStep==='release');
- if(release&&c.state.charge&&!chargeReason(c,release.action)){
-  const a=release.action;if(key===attackCheck(release)||key===(a.attack==='mental'?'power':a.attack))value.dice+=3*c.state.charge.count;
+ if(release&&(release.registeredCheck||c.state.charge&&!chargeReason(c,release.action))){
+  const a=release.action;if(key===attackCheck(release)||key===(a.attack==='mental'?'power':a.attack))value.dice+=3*(release.registeredCheck?a.chargeCount:c.state.charge.count);
  }
  for(const r of rows)if(r.action.trapId&&r.action.trapTarget==='enemy'&&(key===attackCheck(r)||key===(r.action.attack==='mental'?'power':r.action.attack)))value.dice+=2;
  if(key==='precision'&&rows.some(r=>r.action.id==='focus'))value.fixed+=Math.max(0,8-c.actions.filter(a=>a.group==='応用技').length);
@@ -381,40 +391,46 @@ function declaredPP(row,state){
  const pp=base+2*(charge-1);return Number.isSafeInteger(pp)?pp:null;
 }
 function desperateLimit(c,rows){
+ if(c.creature||(c.state.turns||[]).some(t=>t.activation))return 0;
  let pp=0,hp=0;for(const r of api.resolveOwnedRows(c,rows)){pp+=declaredPP(r,c.state)||0;hp+=(r.action.hp||0)*Number(r.level||1);}
- return Math.max(0,Math.min(pp,Math.floor((c.state.hp-hp)/2)));
+ return Math.max(0,Math.min(pp,Math.floor((c.state.hp-api.reserved(c.state,'hp')-hp)/2)));
 }
 function costLabel(a){return a.ppMode==='creation'?(a.pp===null?'固定追加PP未確認':(a.pp+1)+'〜'+(a.pp+10)+' PP（創造）'):a.replace!==undefined?'残PP ÷ 2':a.factor?a.factor+' Rd'+(a.level?' / Lv':''):a.pp?a.pp+' PP'+(a.level?' / Lv':''):'消費なし';}
 function isBattle(state){return state.phase!=='EX';}
 function phaseAllowed(a,state,rows=[]){
  const phase=state.phase,reactive=/オート|トラップ/.test(techniqueEffects(a));
- if(a.trapId)return true;
+ if(a.trapId){const trap=state.traps?.find(t=>t.id===a.trapId);return !!trap&&(a.trapStage==='release'?['BA','EX'].includes(phase):!!trap.trigger&&phase!=='BA');}
+ if(phase==='BA'&&['応用技','特殊武装','消費アイテム'].includes(a.group))return false;
  if(a.chargeStep)return ['AC','EX'].includes(phase);
  if(a.group==='応用技'&&phase==='RE')return reactive||rows.some(r=>r.action.id==='linkB');
  if(a.group==='応用技'&&phase==='EN')return reactive;
  if(a.group==='特殊武装'&&phase==='RE')return ['トラップボム','毒電波発生装置','アーマー','ワイヤートラップ','ブラックボックス'].includes(String(a.ownedName||a.name).normalize('NFKC').replace(/^特殊武装[/／]/,''));
  if(phase==='RE'&&['overclock','supply','heavy'].includes(a.id))return false;
- if(a.group==='バースト'){
-  if(phase==='RE')return ['checkB','activateB','linkB'].includes(a.id);
-  if(phase==='IN')return a.id==='rageB';
-  if(phase==='AC')return ['checkB','activateB'].includes(a.id);
- }
  return a.phases.includes(phase)||!isBattle(state)&&a.group==='応用技';
 }
 function sameAction(a,b){if(a.trapId||b.trapId)return a.id===b.id;return a.id===b.id||a.group===b.group&&['AE','応用技'].includes(a.group)&&a.name.normalize('NFKC').trim()===b.name.normalize('NFKC').trim();}
 function actionMatches(a,query){const normalize=s=>String(s??'').normalize('NFKC').toLocaleLowerCase();const text=normalize([a.name,a.note,a.group,...(a.effects||[])].join(' '));return normalize(query).trim().split(/\s+/).every(term=>text.includes(term));}
-function setMode(c,mode){if(!['battle','exploration'].includes(mode))throw Error('進行モードが不正です');const s=clone(c.state),battle=mode==='battle';if(battle===isBattle(s))return null;if(battle)s.phase=s.battlePhase||'AC';else{s.battlePhase=s.phase;s.phase='EX';}return record(c,battle?'バトル中に切替':'探索中に切替',s,{},'mode');}
+function setMode(c,mode){
+ if(!['battle','exploration'].includes(mode))throw Error('進行モードが不正です');
+ c=c.master||c;const s=clone(c.state),battle=mode==='battle';
+ if(battle===isBattle(s))return null;
+ for(const actor of [s,...(s.creatures||[]).map(unit=>unit.state)]){
+  if(battle)actor.phase=actor.battlePhase||'IN';
+  else{api.parkAll(actor);actor.battlePhase=api.isActionPhase(actor.phase)?'IN':actor.phase;actor.phase='EX';}
+ }
+ return record(c,battle?'バトル中に切替':'探索中に切替',s,{},'mode');
+}
 function specOver(c,action,rows){
  if(action.group!=='応用技'||!(action.spec>0))return 0;
  const next=rows.filter(r=>r.itemTarget!=='other'&&r.action.group==='消費アイテム'&&(r.action.catalogKey==='item-130'||r.action.name==='ネクスト'));
  const bonus=Math.min(3,next.reduce((total,row)=>total+Number(row.level||1),0));
  return Math.max(0,action.spec-effective(c,'spec').fixed-bonus);
 }
-function available(c,a,rows=[]){const charging=chargeReason(c,a);if(charging)return charging;if(a.spec<0)return '常時効果（'+(-a.spec)+' SP圧迫・宣言不要）';const owned=api.ownedReason(c,a);if(owned)return owned;if(a.pp===null||a.spec===null)return a.ppMode==='creation'?'固定追加PP・必要スペックを確認してください':'消費PP・必要スペックを確認してください';if(!phaseAllowed(a,c.state,rows))return 'このフェイズでは宣言不可';if(['AC','RE'].includes(c.state.phase)&&a.group==='基本行動'&&rows.some(r=>r.action.group==='基本行動'&&!sameAction(r.action,a)))return '基本行動は1つの宣言に1つまで';const u=c.state.usage;
+function available(c,a,rows=[]){if(!api.actorAction(c,a)||c.state.creatureBlocked==='ended')return 'このクリーチャーは宣言できません';const blocked=api.creaturePhaseReason(c,c.state.phase);if(blocked)return blocked;const charging=chargeReason(c,a);if(charging)return charging;if(a.spec<0)return '常時効果（'+(-a.spec)+' SP圧迫・宣言不要）';const owned=api.ownedReason(c,a);if(owned)return owned;if(a.pp===null||a.spec===null)return a.ppMode==='creation'?'固定追加PP・必要スペックを確認してください':'消費PP・必要スペックを確認してください';if(!phaseAllowed(a,c.state,rows))return 'このフェイズでは宣言不可';const why=api.timingReason(a,c.state);if(why)return why;if(['AC','RE'].includes(c.state.phase)&&a.group==='基本行動'&&rows.some(r=>r.action.group==='基本行動'&&!sameAction(r.action,a)))return '基本行動は1つの宣言に1つまで';const u=c.state.usage;
  if(a.limit==='round'&&u[a.id+'@'+c.state.round])return 'このラウンドで使用済み';if(a.limit==='battle'&&u[a.id])return 'このバトルで使用済み';if(a.limit==='session2'&&(u.replacement||0)>=2)return '置き換えAEを2回使用済み';if(a.replace!==undefined&&c.state.pp<=3)return '残PP4以上が必要';if(specOver(c,a,rows)>=6)return 'SO6以上の応用技は宣言できません';if(a.group!=='応用技'&&a.spec>0&&a.spec>effective(c,'spec').fixed)return '必要スペック不足';return '';}
 function preview(c,rows,desperate=0){const originalRows=rows;rows=resolveDeclarationRows(c,rows);const s=c.state;let freeRagePP=0;let hp=0,pp=0,factor=0,rage=0,rhp=0,rpp=0,spent=0;let errors=[],warnings=[];const names=rows.map(r=>r.action.id);let cons=0;const seen=new Set();
  for(const r of originalRows){const why=chargeReason(c,r.action);if(why)errors.push(why);}
- for(const r of rows){const a=r.action,l=Number(r.level||1);if(!Number.isInteger(l)||l<1||l>(a.max||100))errors.push(a.name+'：Lvが範囲外');const why=available(c,a,rows)||declarationInputError(r);if(why)errors.push(a.name+'：'+why);
+ for(const r of rows){const a=r.action,l=Number(r.level||1);if(!Number.isInteger(l)||l<1||l>(a.max||100))errors.push(a.name+'：Lvが範囲外');const why=available(c,a,rows)||declarationInputError(r)||api.creatureDeclarationReason(c,r,rows);if(why)errors.push(a.name+'：'+why);
  if([...seen].some(previous=>sameAction(previous,a)))errors.push(a.name+'：同じ行動は1つの宣言に1回だけ追加できます');seen.add(a);
  if(a.id==='con'){cons+=l;if(['defense','resist'].includes(r.target)&&l>5)errors.push('装甲コンセはLv5まで');}
  const chosen=declaredPP(r,s),p=chosen??0;
@@ -425,6 +441,9 @@ function preview(c,rows,desperate=0){const originalRows=rows;rows=resolveDeclara
  if(a.roll){const n=a.rollDice*l;const v=Number(r.result);if(r.result==null||r.result===''||!Number.isInteger(v)||v<n||v>6*n)errors.push(a.name+'：'+n+'D6の実際の出目（'+n+'〜'+(6*n)+'）を入力');else if(a.roll==='hp')rhp+=v;else if(a.roll==='pp')rpp+=v;else if(a.roll==='revive')rhp+=v-s.hp;else if(a.roll==='rageDown')rage-=v;else rage+=v;}
  }
  if(cons>10)errors.push('コンセントレイションの合計はLv10まで');
+ const contest=api.contestError(s,rows);if(contest)errors.push(contest);
+ if(desperate && (s.turns||[]).some(t=>t.activation))errors.push('発動バーストの適用中は死力を宣言できません');
+ if(names.includes('wait')&&rows.length>1)errors.push('待機は他の宣言と併用できません');
  if(names.includes('skip')&&(rows.length>1||desperate>0))errors.push('行動放棄は他の宣言と併用不可');
  if(names.includes('activateB')&&rows.some(r=>r.action.group==='AE'))errors.push('発動バーストはAEと併用不可');
  if(names.includes('deathB')&&names.some(x=>['hpB','ppB'].includes(x)))errors.push('即死復活Bと回復Bは併用不可');
@@ -438,13 +457,21 @@ function preview(c,rows,desperate=0){const originalRows=rows;rows=resolveDeclara
  if(names.includes('heavy')&&rows.some(r=>r.action.attack==='power'))errors.push('重撃と攻撃発動は併用不可');
  if(rows.filter(r=>r.action.main).length>1)errors.push('メイン行動は1つずつ登録してください');
  if(['AC','RE'].includes(s.phase)&&rows.filter(r=>r.action.group==='基本行動').length>1)errors.push('基本行動は1つの宣言に1つまで');
+ let converted=0;
+ if(c.creature&&api.conversion(rows)){
+  if(pp<=0)errors.push('転換するPP消費のある行動を追加してください');
+  converted=pp;hp+=pp;pp=0;spent=0;freeRagePP=0;
+ }
+ if(c.creature&&desperate)errors.push('クリーチャーは死力を使用できません');
  if(!Number.isInteger(desperate)||desperate<0||desperate>pp)errors.push('死力Lvは0〜消費PP以内');
- if(desperate>0&&hp+2*desperate>s.hp)errors.push('死力のHP消費は現在HP以内です（HP0ちょうどは可）');
+ if(desperate>0&&hp+2*desperate>s.hp-api.reserved(s,'hp'))errors.push('死力のHP消費は現在HP以内です（HP0ちょうどは可）');
  rage+=pp-freeRagePP+desperate;hp+=2*desperate;pp-=desperate;
- if(pp>s.pp)errors.push('PPが'+(pp-s.pp)+'不足しています');
- if(hp>s.hp)warnings.push('HP消費によってHPが0未満になります');
+ const spendable=s.pp-api.reserved(s,'pp');if(pp>spendable)errors.push('使用可能PPが'+(pp-spendable)+'不足しています');
+ if(c.creature&&hp>s.hp-api.reserved(s,'hp'))errors.push('使用可能HPが不足しています');
+ else if(hp>s.hp)warnings.push('HP消費によってHPが0未満になります');
  const gained=Math.floor((s.spent+spent)/5)-Math.floor(s.spent/5);
- const after={...clone(s),hp:Math.min(s.hpMax,s.hp-hp+rhp),pp:Math.min(s.ppMax,s.pp-pp+rpp),rage:Math.max(0,s.rage+rage),spent:s.spent+spent,factor:s.factor-factor+gained};
+ const bonusFactor=names.includes('explore-double-factor')?1:0;
+ const after={...clone(s),hp:Math.min(s.hpMax,s.hp-hp+rhp),pp:Math.min(s.ppMax,s.pp-pp+rpp),rage:Math.max(0,s.rage+rage),spent:s.spent+spent,factor:s.factor-factor+gained+bonusFactor};
  api.applyOwnedState(c,rows,after,errors,warnings);
  for(const row of rows){
   const level=specOver(c,row.action,rows);
@@ -459,26 +486,39 @@ function preview(c,rows,desperate=0){const originalRows=rows;rows=resolveDeclara
  if(after.factor<0)warnings.push('因子の前借り：残り'+after.factor+' Rd');
  const thresholds=rageThresholds(s.rage,after.rage);
  for(const x of thresholds)warnings.push(x+'%到達'+([50,70,90,110,120,130,140].includes(x)?'：暴走・臨界処理を確認':'')+(x===150?'：因子崩壊':''));
- return{hp,pp,factor,rage,spent,gained,rhp,rpp,after,errors:[...new Set(errors)],warnings,thresholds};
+ return{hp,pp,factor,rage,spent,gained,bonusFactor,rhp,rpp,after,converted,errors:[...new Set(errors)],warnings,thresholds};
 }
-function record(c,title,next,detail={},type='action'){const before=clone(c.state);const event={id:id(),time:new Date().toISOString(),type,title,round:before.round,phase:before.phase,before,after:clone(next),detail:clone(detail)};c.state=clone(next);c.history.push(event);return event;}
+function record(c,title,next,detail={},type='action'){
+ const master=c.master||c,before=clone(master.state);
+ if(c.creature){
+  title=c.name+'：'+title;
+  detail={...detail,actorId:c.id,actorName:c.name,actorHP:{before:c.state.hp,after:next.hp,max:next.hpMax}};
+ }
+ const after=clone(c.master?api.mergeCreatureState(c,next):next);
+ api.normalizeCreatures(after);
+ const event={id:id(),time:new Date().toISOString(),type,title,round:before.round,phase:c.state.phase,before,after,detail:clone(detail)};
+ master.state=clone(after);master.history.push(event);return event;
+}
 function commit(c,rows,desperate=0,note=''){const p=preview(c,rows,desperate);if(!rows.length)throw Error('行動を選んでください');if(p.errors.length)throw Error(p.errors.join('\n'));rows=resolveDeclarationRows(c,rows);const next=p.after;
- for(const r of rows){const a=r.action;if(isBattle(c.state)&&(a.main||a.group==='応用技'&&!a.trapId&&c.state.phase==='AC'))next.mainUsed=true;if(a.limit==='round')next.usage[a.id+'@'+next.round]=true;if(a.limit==='battle')next.usage[a.id]=true;if(a.replace!==undefined)next.usage.replacement=(next.usage.replacement||0)+1;if(a.id==='skip')next.buffs.push({id:id(),name:'行動放棄：次ラウンドIN +4',target:'self',stat:'initiative',flat:4,dice:0,mult:1,active:false,startRound:next.round+1,endRound:next.round+1});}
- appendRagePending(next,c.state.rage,c.activation);
+ for(const r of rows){const a=r.action;if(a.limit==='round')next.usage[a.id+'@'+next.round]=true;if(a.limit==='battle')next.usage[a.id]=true;if(a.replace!==undefined)next.usage.replacement=(next.usage.replacement||0)+1;if(a.id==='skip')next.buffs.push({id:id(),name:'行動放棄：次ラウンドIN +4',target:'self',stat:'initiative',flat:4,dice:0,mult:1,active:false,startRound:next.round+1,endRound:next.round+1,release:{kind:'none'}});}
+ const payment=api.declare(c,next,rows,p,desperate);
+ api.applyCreatureDeclaration(c,rows,next);
+ if(!c.creature)appendRagePending(next,c.state.rage,c.activation);
  const resolved=rows.map(r=>({...clone(r),declaredPP:declaredPP(r,c.state)}));
- return record(c,rows.map(r=>r.action.name+(r.action.ppMode==='creation'?'〔創造'+r.creationPP+'PP＋固定追加'+r.action.pp+'PP〕':r.level>1?' Lv'+r.level:'')+(hasCharge(r.action)?'〔チャージLv'+(r.chargeLevel??1)+'〕':'')+(r.action.chargeStep==='release'?'〔'+r.action.chargeCount+'カウント・命中/威力+'+(3*r.action.chargeCount)+'D〕':'')).join(' ＋ '),next,{...p,after:undefined,rows:resolved,note,desperate});}
+ return record(c,rows.map(r=>r.action.name+(r.action.ppMode==='creation'?'〔創造'+r.creationPP+'PP＋固定追加'+r.action.pp+'PP〕':r.level>1?' Lv'+r.level:'')+(hasCharge(r.action)?'〔チャージLv'+(r.chargeLevel??1)+'〕':'')+(r.action.chargeStep==='release'?'〔'+r.action.chargeCount+'カウント・命中/威力+'+(3*r.action.chargeCount)+'D〕':'')).join(' ＋ '),next,{...p,after:undefined,rows:resolved,note,desperate,...(payment?{payment}: {})});}
 function declarationActionCopy(row){
  const a=row.action,details=[],level=Number(row.level||1);
  if(isTrap(a))details.push(({install:'設置',release:'解放',activate:'起動'})[trapStage(row)]);
  if(trapInstalling(row))details.push(({self:'自身',ally:'他者・味方',enemy:'他者・敵',field:'場'})[row.trapTarget]||'設置先未選択',row.trapLabel||'',row.trapTrigger?'条件：'+row.trapTrigger:'',row.trapResult==='miss'?'設置失敗':'');
  if(a.level)details.push(a.consumable?'使用個数 '+level:'Lv'+level);
  if(a.targets)details.push('補正先 '+(labels[row.target]||({damage:'ダメージ',skill:'技能・解除'})[row.target]||row.target||'未選択'));
- if(a.ppMode==='creation')details.push('創造PP '+(row.creationPP??'未選択'));
+ if(a.ppMode==='creation')details.push('創造PP '+(row.creationPP??'未選択'),row.creatureName||'');
+ if(a.id==='supply'&&row.creatureName)details.push('対象 '+row.creatureName);
  if(hasCharge(a))details.push('チャージLv'+(row.chargeLevel===undefined?1:row.chargeLevel));
  if(a.chargeStep&&a.chargeSourceName)details.push(a.chargeSourceName);
  if(a.chargeStep==='release')details.push((a.chargeCount||0)+'カウント・命中/威力+'+(3*(a.chargeCount||0))+'D');
  if(a.itemTarget)details.push('対象 '+(row.itemTarget==='other'?'他者':'自分'));
- return String(a.name??'').replace(/\r\n?/g,'\n').trim()+(details.length?'（'+details.join('・')+'）':'');
+ return String(a.name??'').replace(/\r\n?/g,'\n').trim()+(details.some(Boolean)?'（'+details.filter(Boolean).join('・')+'）':'');
 }
 function declarationCopy(c,rows,desperate=0,note=''){
  if(!rows.length)return '';
@@ -487,7 +527,7 @@ function declarationCopy(c,rows,desperate=0,note=''){
  if(String(note).trim())lines.push(String(note).replace(/\r\n?/g,'\n'));
  return lines.join('\n');
 }
-function rollback(c,eventId){const e=c.history.find(e=>e.id===eventId);const next=eventId==='initial'?c.initial:e?.after;if(!next)throw Error('履歴が見つかりません');const restored=clone(next);migratePending(restored,c.activation);return record(c,'巻き戻し：'+(e?.title||'読み込み時'),restored,{target:eventId},'rollback');}
+function rollback(c,eventId){c=c.master||c;const e=c.history.find(e=>e.id===eventId);const next=eventId==='initial'?c.initial:e?.after;if(!next)throw Error('履歴が見つかりません');const restored=clone(next);migratePending(restored,c.activation);return record(c,'巻き戻し：'+(e?.title||'読み込み時'),restored,{target:eventId},'rollback');}
 const rageSteps=[50,60,70,80,90,100,110,120,130,140,150];
 function rageThresholds(before,after){return rageSteps.filter(x=>before<x&&after>=x);}
 function thresholdTasks(n,activation){
@@ -516,9 +556,17 @@ function migratePending(state,activation){
 function appendRagePending(state,before,activation){
  migratePending(state,activation);
  state.pendingRecoveryFirst=true;
- state.pending=[...(state.pending||[]),...rageThresholds(before,state.rage).flatMap(n=>thresholdTasks(n,activation))];
+ api.queueThresholds(state,rageThresholds(before,state.rage).flatMap(n=>thresholdTasks(n,activation)));
 }
-function nextRound(c){if(!isBattle(c.state))throw Error('探索中はラウンドを進めません');const s=clone(c.state);s.round++;s.phase='IN';s.mainUsed=false;for(const b of s.buffs){if(b.startRound&&s.round>=b.startRound)b.active=true;if(b.endRound&&s.round>b.endRound)b.active=false;}return record(c,'ラウンド '+s.round+' 開始',s,{},'round');}
+function nextRound(c){
+ c=c.master||c;if(!isBattle(c.state))throw Error('探索中はラウンドを進めません');
+ const s=clone(c.state);s.round++;
+ for(const actor of [s,...(s.creatures||[]).map(unit=>unit.state)]){
+  api.parkAll(actor);actor.phase='IN';actor.mainUsed=false;
+  for(const b of actor.buffs){if(b.startRound&&s.round>=b.startRound)b.active=true;if(b.endRound&&s.round>b.endRound)b.active=false;}
+ }
+ return record(c,'ラウンド '+s.round+' 開始',s,{},'round');
+}
 // Joint PMF of signed die contribution and critical count; infinite tail < 1e-10.
 function boundedCache(limit){
  const entries=new Map();
@@ -575,14 +623,19 @@ function compare(opts){const{ownFixed,ownDice,enemyFixed,enemyDice,damageDice=0,
  return{win,equal,double,damage:ev,onHit:win?ev/win:0,ownMean:a.mean,enemyMean:b.mean,own:a.pmf,enemy:b.pmf,tail:Math.max(0,1-a.mass*b.mass)};
 }
 function pendingLabel(text){const m=String(text).match(/^(\d+)%到達：活性・暴走・臨界処理$/);if(!m)return String(text);const n=Number(m[1]);return n+'%：'+([50,70,90].includes(n)?'暴走ロール'+(n<=70?'・活性を確認':''):[110,120,130,140].includes(n)?'臨界ロール・因子+1 Rdを記録':n===100?'因子+1 Rdを記録':n===150?'因子崩壊を確認':'活性の変化を確認');}
-function completePending(state,index,expected){if(!Number.isInteger(index)||index<0||index>=(state.pending||[]).length||state.pending[index]!==expected)throw Error('保留中の処理が更新されました。一覧から選び直してください');state.pending.splice(index,1);}
 function validateDatabase(data){
  const fail=()=>{throw Error('バックアップのデータ形式が不正です');};
  const finite=x=>typeof x==='number'&&Number.isFinite(x);
  const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9-]+$/.test(x);
- const state=s=>{api.validateSession(s,fail);if(!s||!Array.isArray(s.buffs)||!s.opponent||!s.usage)fail();for(const k of ['hp','pp','rage','factor','spent','hpMax','ppMax','round'])if(!finite(s[k]))fail();if(s.traps!==undefined){if(!Array.isArray(s.traps))fail();const ids=new Set();for(const t of s.traps){if(!t||!validId(t.id)||ids.has(t.id)||!t.source||!isTrap(t.source)||typeof t.source.name!=='string'||!['self','ally','enemy','field'].includes(t.target)||typeof t.label!=='string'||typeof t.trigger!=='string'||!t.values)fail();ids.add(t.id);for(const k of ['hit','ss','melee','weapon','power'])if(!t.values[k]||!finite(t.values[k].fixed)||!finite(t.values[k].dice))fail();}}if(s.charge!=null){const q=s.charge;if(!q||!validId(q.id)||!q.source||!validId(q.source.id)||typeof q.source.name!=='string'||!hasCharge(q.source)||!Number.isSafeInteger(q.level)||q.level<1||!Number.isSafeInteger(q.count)||q.count<1||q.count>q.level)fail();}if(s.explorationCheck!==undefined){const q=s.explorationCheck;if(!q||typeof q!=='object'||Array.isArray(q))fail();for(const k of ['ownFixed','ownDice','targetFixed','targetDice'])if(q[k]!=null&&(!Number.isInteger(q[k])||Math.abs(q[k])>10000||(k.endsWith('Dice')&&(q[k]<0||q[k]>100))))fail();}if(s.info!==undefined&&typeof s.info!=='string')fail();if(s.spent<0||s.round<1||!phases[s.phase])fail();if(s.battlePhase!==undefined&&!['IN','AC','RE','EN'].includes(s.battlePhase))fail();if(s.bp!==undefined){if(!s.bp||typeof s.bp!=='object'||Array.isArray(s.bp))fail();if(s.bp.enabled!==undefined&&typeof s.bp.enabled!=='boolean')fail();for(const k of ['statsIncluded','damageIncluded','defenseIncluded','ppIncluded','hitIncluded','dodgeIncluded','initiativeIncluded','meleeIncluded','weaponIncluded','powerIncluded'])if(s.bp[k]!==undefined&&s.bp[k]!==null&&typeof s.bp[k]!=='boolean')fail();}if(s.opponent.checkKey!==undefined&&!['hit','dodge','ss'].includes(s.opponent.checkKey))fail();if(s.opponent.checks!==undefined&&!validOpponentChecks(s.opponent.checks))fail();if(s.opponent.rage!==undefined&&!finite(s.opponent.rage))fail();if(s.opponent.activation!==undefined&&typeof s.opponent.activation!=='string')fail();for(const b of s.buffs){if(!validId(b.id)||typeof b.name!=='string'||!['self','enemy','both'].includes(b.target)||!finite(b.flat)||!finite(b.dice)||!finite(b.mult))fail();if(b.effects!==undefined){if(!Array.isArray(b.effects)||!b.effects.length)fail();for(const e of b.effects)if(typeof e.stat!=='string'||!finite(e.flat)||!finite(e.dice)||!finite(e.mult))fail();}}for(const k of['fixed','dice','defense','resist','hp'])if(!finite(s.opponent[k]))fail();};
+ const state=s=>{api.validateSession(s,fail);api.validateTurns(s,fail);if(!s||!Array.isArray(s.buffs)||!s.opponent||!s.usage)fail();for(const k of ['hp','pp','rage','factor','spent','hpMax','ppMax','round'])if(!finite(s[k]))fail();if(s.traps!==undefined){if(!Array.isArray(s.traps))fail();const ids=new Set();for(const t of s.traps){if(!t||!validId(t.id)||ids.has(t.id)||!t.source||!isTrap(t.source)||typeof t.source.name!=='string'||!['self','ally','enemy','field'].includes(t.target)||typeof t.label!=='string'||typeof t.trigger!=='string'||!t.values)fail();ids.add(t.id);for(const k of ['hit','ss','melee','weapon','power'])if(!t.values[k]||!finite(t.values[k].fixed)||!finite(t.values[k].dice))fail();}}if(s.charge!=null){const q=s.charge;if(!q||!validId(q.id)||!q.source||!validId(q.source.id)||typeof q.source.name!=='string'||!hasCharge(q.source)||!Number.isSafeInteger(q.level)||q.level<1||!Number.isSafeInteger(q.count)||q.count<1||q.count>q.level)fail();}if(s.explorationCheck!==undefined){const q=s.explorationCheck;if(!q||typeof q!=='object'||Array.isArray(q))fail();for(const k of ['ownFixed','ownDice','targetFixed','targetDice'])if(q[k]!=null&&(!Number.isInteger(q[k])||Math.abs(q[k])>10000||(k.endsWith('Dice')&&(q[k]<0||q[k]>100))))fail();}if(s.info!==undefined&&typeof s.info!=='string')fail();if(s.spent<0||s.round<1||!phases[s.phase])fail();if(s.battlePhase!==undefined&&(!Object.hasOwn(phases,s.battlePhase)||s.battlePhase==='EX'))fail();if(s.bp!==undefined){if(!s.bp||typeof s.bp!=='object'||Array.isArray(s.bp))fail();if(s.bp.enabled!==undefined&&typeof s.bp.enabled!=='boolean')fail();for(const k of ['statsIncluded','damageIncluded','defenseIncluded','ppIncluded','hitIncluded','dodgeIncluded','initiativeIncluded','meleeIncluded','weaponIncluded','powerIncluded'])if(s.bp[k]!==undefined&&s.bp[k]!==null&&typeof s.bp[k]!=='boolean')fail();}if(s.opponent.checkKey!==undefined&&!['hit','dodge','ss'].includes(s.opponent.checkKey))fail();if(s.opponent.checks!==undefined&&!validOpponentChecks(s.opponent.checks))fail();if(s.opponent.rage!==undefined&&!finite(s.opponent.rage))fail();if(s.opponent.activation!==undefined&&typeof s.opponent.activation!=='string')fail();for(const b of s.buffs){api.validateReleaseBuff(b,fail);if(!validId(b.id)||typeof b.name!=='string'||!['self','enemy','both'].includes(b.target)||!finite(b.flat)||!finite(b.dice)||!finite(b.mult))fail();if(b.effects!==undefined){if(!Array.isArray(b.effects)||!b.effects.length)fail();for(const e of b.effects)if(typeof e.stat!=='string'||!finite(e.flat)||!finite(e.dice)||!finite(e.mult))fail();}}for(const k of['fixed','dice','defense','resist','hp'])if(!finite(s.opponent[k]))fail();};
  if(data?.version!==1||!Array.isArray(data.characters)||data.characters.length>200)fail();
- for(const c of data.characters){if(!validId(c.id)||typeof c.name!=='string'||!c.stats||!Array.isArray(c.history)||!Array.isArray(c.actions)||!c.initial)fail();state(c.state);state(c.initial);if(!Array.isArray(c.stats.params)||c.stats.params.length!==7||!c.stats.params.every(finite)||!c.stats.skills)fail();for(const[k,v]of Object.entries(c.stats)){if(!['params','skills'].includes(k)&&!finite(v))fail();}for(const e of c.history){if(!validId(e.id)||typeof e.title!=='string'||!finite(e.round)||!phases[e.phase])fail();state(e.before);state(e.after);}for(const a of c.actions){if(!validId(a.id)||typeof a.name!=='string'||!Array.isArray(a.phases)||!a.phases.every(p=>phases[p])||!finite(a.pp))fail();if(a.ppMode!==undefined&&!['fixed','creation'].includes(a.ppMode))fail();if(a.ppMode==='creation'&&(!Number.isInteger(a.pp)||a.pp<0||a.level))fail();}}
+ for(const c of data.characters){
+  if(!c||!Array.isArray(c.history)||!Array.isArray(c.actions))fail();
+  for(const s of [c.state,c.initial,...c.history.flatMap(e=>[e?.before,e?.after])]){if(s?.phase==='PA')s.phase='AA';if(s?.battlePhase==='PA')s.battlePhase='AA';}
+  for(const e of c.history)if(e?.phase==='PA')e.phase='AA';
+  for(const a of c.actions)if(Array.isArray(a?.phases)&&a.phases.includes('PA'))a.phases=a.phases.map(p=>p==='PA'?'AA':p);
+ }
+ for(const c of data.characters){if(!validId(c.id)||typeof c.name!=='string'||!c.stats||!Array.isArray(c.history)||!Array.isArray(c.actions)||!c.initial)fail();api.validateCreatureTemplates(c.creatureTemplates,fail);state(c.state);state(c.initial);api.validateCreatures(c.state,state,fail);api.validateCreatures(c.initial,state,fail);if(!Array.isArray(c.stats.params)||c.stats.params.length!==7||!c.stats.params.every(finite)||!c.stats.skills)fail();for(const[k,v]of Object.entries(c.stats)){if(!['params','skills'].includes(k)&&!finite(v))fail();}for(const e of c.history){if(!validId(e.id)||typeof e.title!=='string'||!finite(e.round)||!phases[e.phase])fail();state(e.before);state(e.after);api.validateCreatures(e.before,state,fail);api.validateCreatures(e.after,state,fail);}for(const a of c.actions){if(!validId(a.id)||typeof a.name!=='string'||!Array.isArray(a.phases)||!a.phases.every(p=>phases[p])||!finite(a.pp))fail();if(a.ppMode!==undefined&&!['fixed','creation'].includes(a.ppMode))fail();if(a.ppMode==='creation'&&(!Number.isInteger(a.pp)||a.pp<0||a.level))fail();}}
  for(const c of data.characters){
   api.upgradeOwned(c);
   migratePending(c.state,c.activation);
@@ -597,7 +650,10 @@ function validateDatabase(data){
  }
  return data;
 }
-const api={rageThresholds,appendRagePending,pendingLabel,completePending,trapActions,trapInstalling,trapStage,trapNeedsCheck,isTrap,attackCheck,chargeActions,allActions,resolveDeclarationRows,chargeReason,cancelCharge,ppBudget,declarationLevelLimit,techniqueBonuses,explorationInputs,hasCharge,techniqueEffects,isMental,desperateLimit,comparisonContext,opponentCheck,withOpponentCheck,validOpponentChecks,declarationInputError,declarationKeys,declaredValue,clone,id,labels,skillNames,phases,catalog,emptyCharacter,fromCells,detectBPSheet,activation,bpConfig,bpIncluded,bpBonuses,setBP,damageReduction,reduceDamage,damageTaken,takeDamage,modifiers,specPressure,effective,declaredPP,costLabel,isBattle,phaseAllowed,sameAction,actionMatches,setMode,available,preview,record,commit,declarationActionCopy,declarationCopy,rollback,nextRound,checkDistribution,damageMean,compare,validateDatabase};
+const api={rageThresholds,appendRagePending,pendingLabel,trapActions,trapInstalling,trapStage,trapNeedsCheck,isTrap,attackCheck,chargeActions,allActions,resolveDeclarationRows,chargeReason,cancelCharge,ppBudget,declarationLevelLimit,techniqueBonuses,explorationInputs,hasCharge,techniqueEffects,isMental,desperateLimit,comparisonContext,opponentCheck,withOpponentCheck,validOpponentChecks,declarationInputError,declarationKeys,declaredValue,clone,id,labels,skillNames,phases,catalog,emptyCharacter,fromCells,detectBPSheet,activation,bpConfig,bpIncluded,bpBonuses,setBP,damageReduction,reduceDamage,damageTaken,takeDamage,modifiers,specPressure,effective,declaredPP,costLabel,isBattle,phaseAllowed,sameAction,actionMatches,setMode,available,preview,record,commit,declarationActionCopy,declarationCopy,rollback,nextRound,checkDistribution,damageMean,compare,validateDatabase};
 Object.assign(api,(root.YggSessionModel||(typeof require==='function'?require('./session-model.js'):null))(api,root.YggOwnedCatalog||(typeof require==='function'?require('./owned-catalog.js'):[])));
+Object.assign(api,(root.YggRoundModel||(typeof require==='function'?require('./round-model.js'):null))(api));
+Object.assign(api,(root.YggReleaseModel||(typeof require==='function'?require('./release-model.js'):null))(api));
+Object.assign(api,(root.YggCreatureModel||(typeof require==='function'?require('./creature-model.js'):null))(api));
 if(typeof module!=='undefined')module.exports=api;root.Ygg=api;
 })(globalThis);

@@ -1,4 +1,4 @@
-﻿情報拡張装置【ウールヴハム】 v1.43
+﻿情報拡張装置【ウールヴハム】 v1.47
 
 配布ページ・取扱説明書
 このフォルダの index.html を開いてください。
@@ -8,7 +8,7 @@
 構成
 index.html / guide.css / guide-assets/    配布ページ・取扱説明書
 app.html / app.js / model.js             ブラウザ版
-firefox/                                Firefox拡張機能 v1.0.31
+firefox/                                Firefox拡張機能 v1.0.35
 downloads/                              最新のWindows ZIP・Firefox ZIP・導入EXE
 vendor/                                 JSZipとライセンス
 
@@ -18,15 +18,15 @@ app.html で起動します。同じURL・同じブラウザの保存データ�
 ブラウザ・Windows・Firefox間の移行はオプションの「バックアップ」「復元」を使います。
 
 Windows版
-downloads/Ulfhamr-Windows-v1.43.zip を展開し、Ulfhamr.exe を実行します。
+downloads/Ulfhamr-Windows-v1.47.zip を展開し、Ulfhamr.exe を実行します。
 64bit WindowsとWebView2 Runtimeが必要です。更新時は旧アプリを終了してください。
 データの保存先と内部URLは従来のままです。終了前に未登録の宣言を登録してください。
 しおりから各画面を左右に引き出し、上端のボタンで独立ウィンドウにできます。
 
 Firefox版
-Windowsでは downloads/Ulfhamr-Firefox-Setup-v1.0.31.exe から配置・更新・起動できます。
+Windowsでは downloads/Ulfhamr-Firefox-Setup-v1.0.35.exe から配置・更新・起動できます。
 導入EXEは卓専用のFirefoxプロファイルを使い、拡張機能を一時読み込みしてリコリスを開きます。
-手動導入には downloads/Ulfhamr-Firefox-Lycoris-v1.0.31-test.zip を使用します。
+手動導入には downloads/Ulfhamr-Firefox-Lycoris-v1.0.35-test.zip を使用します。
 更新・起動手順と専用プロファイルの説明は配布ページを参照してください。
 Mozillaの署名取得は保留中です。署名による恒久インストール・自動更新は行いません。
 
@@ -41,5 +41,13 @@ Mozillaの署名取得は保留中です。署名による恒久インストー�
 その場合は未登録の宣言をコピーし、必要ならバックアップを出してから再読み込みしてください。
 
 今回の更新
-死力は行動一覧でLvを選び、「追加」で宣言に反映します。追加後は「更新」または「外す」で変更できます。
-Firefox拡張は、宣言登録と巻き戻しの結果をリコリスの部屋で指定した「システム表示先」に通知します。
+解除判定と盤面の補正の設定で、リコリスの付与側コマから能力精度を読み込めます。対象コマの「詳細を表示」を開いてください。
+BAとAAで「解除判定」から対象の技の判定式と勝率を確認できます。成功を登録すると、その技の補正を外します。
+同じExcelからクリーチャーを読み込みます。創造系で個体と創造PPを指定し、展開後は「操作対象」で切り替えてください。
+探索の基本行動「倍差因子を獲得」を登録すると、因子を1 Rd獲得します。
+Windows版は、普段使っているFirefoxで開いたリコリスの卓と接続できます。
+Windows版で「オプション → Firefoxの卓と連携 → Firefox連携を有効にする」を選びます。
+卓を開いたFirefoxプロファイルに今回の拡張を読み込み、しおりの「リコリスと連携 → この卓をWindows版に接続」を押してください。
+盤面へのコマ追加と、部屋の「システム表示先」への宣言・巻き戻しの通知はFirefox 128以降で使えます。
+Windows版でコマの相互反映、盤面への追加、相手コマの選択、部屋のシステム表示先への通知が使えます。
+接続は選んだタブに限定されます。卓の再読み込み後は、Firefox側のボタンから接続し直してください。
