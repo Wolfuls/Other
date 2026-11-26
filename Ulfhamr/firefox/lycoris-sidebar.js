@@ -15,8 +15,8 @@
      <p class="lyc-help">行動値は補正込みの計算値をコマへ反映する項目です（コマからの取込対象外）。反映はボタンを押した時に行います。コマの値が確認後に変わった場合は中止します。</p>
     </details>
    </div>
-   <label><input id="lyc-notify" type="checkbox" checked>宣言登録・巻き戻しをチャットへ通知</label>
-   <p class="lyc-help">ステータスの変動を部屋の「システム表示先」に送ります。</p><p id="lyc-message" role="status"></p>
+   <label><input id="lyc-notify" type="checkbox" checked>チャットにシステム通知を送る</label>
+   <p class="lyc-help">宣言登録・被ダメージ・AA精算・巻き戻しを部屋の「システム表示先」に送ります。</p><p id="lyc-message" role="status"></p>
   </div></details>`;
  const message=(text,error=false)=>{const el=root.querySelector('#lyc-message');el.textContent=text;el.className=error?'lyc-error':'';};
  async function init(){try{savedMaps=await window.UlfHost.readMappings();}catch(e){message('項目の対応付けを読み込めませんでした。',true);} }

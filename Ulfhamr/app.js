@@ -4,7 +4,7 @@ let uiDocument=document;
 const surfaces=new Map([[document,{tab:"actions"}]]), popupTitles={actions:"行動一覧",draft:"宣言・期待値",compare:"期待値",buffs:"盤面の補正",history:"行動履歴",character:"キャラ設定"};
 const Y=Ygg,$=s=>uiDocument.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const firefoxMode=!!document.getElementById('lycoris-integration');
-const WINDOWS_FILE='Ulfhamr-Windows-v1.47.zip',WINDOWS_DOWNLOAD=(firefoxMode?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/')+WINDOWS_FILE;
+const WINDOWS_FILE='Ulfhamr-Windows-v1.49.zip',WINDOWS_DOWNLOAD=(firefoxMode?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/')+WINDOWS_FILE;
 const dataStore=firefoxMode?window.UlfStorage:localStorage;
 const desktopRoom=!!window.chrome?.webview&&location.origin==='https://ygg-round.example';
 const roomTools=firefoxMode||desktopRoom;
@@ -122,10 +122,13 @@ function roundControls(s) {
  let hint='', controls=[];
  switch(phase) {
   case 'IN':
-   hint='行動順を決定';controls.push(go('BA','自分のメイン手番へ'));break;
+   hint='行動値'+Y.initiativeValue(c(),draft);
+   if(!draft.length&&!Y.creaturePhaseReason(c(),'IN'))controls.push(button('copy-initiative-pass','宣言なしをコピー'));
+   controls.push(go('BA','自分のメイン手番へ'));
+   break;
   case 'BA': {
    const step=t?.baStep||'entry';
-   hint='BA・'+steps[step];
+   hint=steps[step];
    if(step==='entry'){hint+='　待機・発動バーストはここで宣言';controls.push(button('ba-step','症状判定へ','data-step="symptoms"'));}
    if(step==='symptoms'){controls.push(button('ba-step','解除判定へ','data-step="release"'),button('ba-failure','忘我失敗 → AA','data-symptom="忘我"'),button('ba-failure','制御異常失敗','data-symptom="制御異常"'));}
    if(step==='release'){
@@ -158,11 +161,20 @@ function roundControls(s) {
  if(t?.activation)hint+=' ／ 発動バースト適用中';
  if(t&&phase!=='IN'&&phase!=='EN'&&s.creatureBlocked!=='ended')controls.push(button('hold-aa','戦闘不能・AA保留'));
  if(!Y.creaturePhaseReason(c(),'AC')&&(phase!=='BA'||['release','trap'].includes(t?.baStep)))controls.push(button('start-sub','割り込み手番'));
- return `<div class="round-flow"><div class="round-context">${t?`<b>${esc(Y.turnLabel(t))}</b> `:''}${esc(hint)}</div>${status?`<div class="round-cost">AAで反映　${esc(status)}</div>`:''}<div class="round-buttons">${controls.join('')}</div></div>`;
+ return `<div class="round-flow"><div class="round-context"><b>${phase} ${Y.phases[phase]}</b>${t?' ／ '+esc(Y.turnLabel(t)):''}　${esc(hint)}</div>${status?`<div class="round-cost">AAで反映　${esc(status)}</div>`:''}<div class="round-buttons">${controls.join('')}</div></div>`;
+}
+function phaseBar(phase) {
+ const phaseButton=key=>`<button type="button" class="${phase===key?'active':''}" data-do="phase" data-phase="${key}" aria-pressed="${phase===key}" aria-label="${key}・${Y.phases[key]}" title="${Y.phases[key]}">${key}</button>`;
+ const steps=Object.keys(Y.phases).filter(Y.isActionPhase);
+ return `<div class="phase-bar" role="group" aria-label="バトルの進行">${phaseButton('IN')}
+  <div class="action-phase-group ${Y.isActionPhase(phase)?'is-current':''}" role="group" aria-label="アクションフェイズ">
+   <span class="action-phase-label">アクションフェイズ</span>
+   <div class="action-phase-steps">${steps.map(phaseButton).join('')}</div>
+  </div>${phaseButton('EN')}</div>`;
 }
 function progressControls() {
  const s=c().state,battle=Y.isBattle(s);
- return `<div class="progress-controls"><div class="mode-switch" role="group" aria-label="進行モード"><button data-do="mode" data-mode="exploration" aria-pressed="${!battle}" class="${!battle?'active':''}">探索中</button><button data-do="mode" data-mode="battle" aria-pressed="${battle}" class="${battle?'active':''}">バトル中</button></div>${battle?`<div class="phase-bar" role="group" aria-label="バトルの進行">${Object.entries(Y.phases).filter(([k])=>k!=='EX').map(([k,v])=>`<button class="${s.phase===k?'active':''}" data-do="phase" data-phase="${k}" aria-pressed="${s.phase===k}" aria-label="${k}・${v}" title="${v}">${k}</button>`).join('')}</div>${roundControls(s)}`:''}</div>`;
+ return `<div class="progress-controls"><div class="mode-switch" role="group" aria-label="進行モード"><button data-do="mode" data-mode="exploration" aria-pressed="${!battle}" class="${!battle?'active':''}">探索中</button><button data-do="mode" data-mode="battle" aria-pressed="${battle}" class="${battle?'active':''}">バトル中</button></div>${battle?phaseBar(s.phase)+roundControls(s):''}</div>`;
 }
 function heldAAView(s) {
  if(!s.heldAA?.length)return '';
@@ -293,10 +305,16 @@ function draftTotals(p){
  return (changes.length?'<div class="draft-totals">'+changes.map(([label,,value])=>'<div><span>'+label+'</span><b>'+value+'</b></div>').join('')+'</div>':'')+(draft.length&&after.length?'<div class="next-state">'+(Y.isActionPhase(s.phase)?'この手番のAA精算後の見込み　':'登録後　')+''+after.join(' / ')+'</div>':'');
 }
 function draftChecks(){
- const rows=Y.checkRows(c().state,Y.resolveDeclarationRows(c(),draft)),keys=Y.declarationKeys(rows);if(!keys.length)return '<div class="draft-checks"><b>判定式</b><p class="usage-note">判定を伴う行動を追加すると、関連する項目を表示します。</p></div>';
- return `<details class="draft-checks" open><summary>判定式・行動値</summary><div class="check-formulas">${keys.map(key=>{const v=Y.declaredValue(c(),key,rows),label=key.startsWith('skill:')?key.slice(6):Y.labels[key],damage=['melee','weapon','power'].includes(key);let formula=v.dice?v.fixed+' + '+v.dice+'D6':String(v.fixed);if(damage&&rows.some(r=>['mercy','squeeze'].includes(r.action.id)))formula='('+formula+') ÷ 2';return `<div><span>${esc(label)}${damage?'ダメージ':''}</span><code>${esc(formula)}</code></div>`;}).join('')}</div><p class="usage-note">現在のBP・活性・盤面補正と、宣言内のコンセ・ブースト等を反映。個別の技効果は盤面の補正へ登録してください。判定式は消費前の状態です。</p></details>`;
+ const char=c(),inInitiative=char.state.phase==='IN';
+ const rows=Y.checkRows(char.state,Y.resolveDeclarationRows(char,draft)),keys=Y.declarationKeys(rows);
+ if(inInitiative&&!keys.includes('initiative'))keys.unshift('initiative');
+ if(!keys.length)return '<div class="draft-checks"><b>判定式</b><p class="usage-note">判定を伴う行動を追加すると、関連する項目を表示します。</p></div>';
+ return `<details class="draft-checks" open><summary>判定式・行動値</summary><div class="check-formulas">${keys.map(key=>{const v=key==='initiative'&&inInitiative?{fixed:Y.initiativeValue(char,rows),dice:0}:Y.declaredValue(char,key,rows),label=key.startsWith('skill:')?key.slice(6):Y.labels[key],damage=['melee','weapon','power'].includes(key);let formula=v.dice?v.fixed+' + '+v.dice+'D6':String(v.fixed);if(damage&&rows.some(r=>['mercy','squeeze'].includes(r.action.id)))formula='('+formula+') ÷ 2';return `<div><span>${esc(label)}${damage?'ダメージ':''}</span><code>${esc(formula)}</code></div>`;}).join('')}</div><p class="usage-note">現在のBP・活性・盤面補正と、宣言内のコンセ・ブースト等を反映。個別の技効果は盤面の補正へ登録してください。判定式は消費前の状態です。</p></details>`;
 }
-function draftView(provisional=false){const p=Y.preview(c(),draft,desperate);return `<aside class="panel draft"><div class="draft-header"><div class="row between"><h2>${provisional?'宣言一覧（暫定）':'今回の宣言'} <span class="draft-count">${draft.length.toString().padStart(2,'0')}</span></h2><div class="row draft-header-tools">${provisional?'':`<button type="button" class="primary draft-register" data-do="commit" ${!draft.length||p.errors.length?'disabled':''}>この宣言を登録</button><button type="button" class="draft-copy" data-do="copy-draft" ${!draft.length?'disabled':''}>宣言をコピー</button>`}<button class="draft-expand" data-do="tab" data-tab="${['draft','compare'].includes(tab)?'actions':'draft'}">${['draft','compare'].includes(tab)?'行動一覧へ':'宣言・期待値へ ↗'}</button></div></div><p class="subtle">組み合わせと消費を確認してから登録</p></div><div class="draft-body">${chargeStatus()}${draftChecks()}${draft.length?draftEntries().map(({r,i})=>`<div class="draft-row" data-category="${esc(r.action.group)}"><span class="draft-category">${esc(r.action.group)}</span><div class="row between"><button type="button" class="draft-action-copy" data-do="copy-draft-action" data-index="${i}" title="この行動をコピー"><b>${esc(r.action.name)}</b><span aria-hidden="true"> ⧉</span></button><button class="ghost small" data-do="remove-draft" data-index="${i}" aria-label="${esc(r.action.name)}を外す">×</button></div><p class="muted-small">${esc(r.action.note)}</p>${techniqueBonusView(r,i)}${Y.hasCharge(r.action)?`<p class="usage-note">チャージLv${r.chargeLevel??1}：完了時に命中・威力 +${3*(r.chargeLevel??1)}D</p>`:''}<div class="mini-fields">${Y.isTrap(r.action)?trapInputs(r,field=>`data-draft="${field}" data-index="${i}"`):''}${r.action.ppMode==='creation'?`<label>創造PP（宣言ごとに選択）<select data-draft="creationPP" data-index="${i}" aria-label="${esc(r.action.name)}の創造PP"><option value="">1〜10から選択</option>${Array.from({length:10},(_,n)=>`<option value="${n+1}" ${r.creationPP===n+1?'selected':''}>${n+1} PP</option>`).join('')}</select></label><p class="usage-note">固定追加 ${r.action.pp}PP ＋ 創造 ${r.creationPP??'未選択'}PP${r.creationPP!=null?' ＝ この技の消費 '+Y.declaredPP(r,c().state)+'PP':''}</p>`:''}${Y.hasCharge(r.action)?`<label>チャージLv<input type="number" min="1" max="${Y.declarationLevelLimit(c(),draft,r,'chargeLevel',desperate)}" step="1" data-draft="chargeLevel" data-index="${i}" value="${r.chargeLevel===undefined?1:r.chargeLevel??''}"></label>`:''}${r.action.itemTarget?`<label>使用対象<select data-draft="itemTarget" data-index="${i}"><option value="self" ${r.itemTarget!=='other'?'selected':''}>自分（回復を自動反映）</option><option value="other" ${r.itemTarget==='other'?'selected':''}>他者（自身は回復しない）</option></select></label>`:''}${(r.action.variableCosts||[]).map(k=>`<label>今回の${Y.labels[k]}消費${k==='factor'?'（Rd）':''}<input type="number" min="0" data-draft="owned-${k}" data-index="${i}" value="${r['owned-'+k]??''}" placeholder="0以上"></label>`).join('')}${r.action.level?`<label>${r.action.consumable?'使用個数':'Lv'}<input type="number" data-draft="level" data-index="${i}" min="1" max="${Y.declarationLevelLimit(c(),draft,r,'level',desperate)}" value="${r.level}"></label>`:''}${r.action.targets?`<label>補正先<select data-draft="target" data-index="${i}">${r.action.targets.map(t=>`<option value="${t}" ${r.target===t?'selected':''}>${Y.labels[t]||({damage:'ダメージ',skill:'技能・解除'})[t]}</option>`).join('')}</select></label>`:''}${r.action.roll&&r.itemTarget!=='other'?`<label>${r.action.rollDice*r.level}D6の出目<input type="number" data-draft="result" data-index="${i}" value="${r.result??''}" min="${r.action.rollDice*r.level}" max="${6*r.action.rollDice*r.level}" placeholder="実際の合計"></label><button class="small" data-do="roll" data-index="${i}" title="ランダムな実際の出目を入力">振る</button>`:''}</div></div>`).join(''):'<div class="empty-draft"><span class="plus">＋</span>行動一覧から行動を選ぶと、<br>ここで組み合わせを確認できます。</div>'}${draft.length?'<p class="pp-budget">実消費PP '+p.pp+' / 使用可能PP '+(c().state.pp-Y.reserved(c().state,'pp'))+(desperate?'（死力Lv'+desperate+'反映）':'')+'</p>':''}${draftTotals(p)}${draft.length&&p.errors.length?`<div class="error">${p.errors.map(esc).join('<br>')}</div>`:''}${draft.length&&p.warnings.length?`<div class="warning">${p.warnings.map(esc).join('<br>')}</div>`:''}${provisional?'':`<label style="margin-top:15px">行動メモ<textarea id="action-note" placeholder="対象・宣言・判定結果など">${esc(note)}</textarea></label>`}</div>${provisional?'':'<div class="draft-footer"><p class="subtle">登録した状態は、履歴から巻き戻せます。</p></div>'}</aside>`;}
+function draftView(provisional=false){
+ const char=c(),p=Y.preview(char,draft,desperate);
+ const canCopy=draft.length>0||char.state.phase==='IN'&&!Y.creaturePhaseReason(char,'IN');
+ return `<aside class="panel draft"><div class="draft-header"><div class="row between"><h2>${provisional?'宣言一覧（暫定）':'今回の宣言'} <span class="draft-count">${draft.length.toString().padStart(2,'0')}</span></h2><div class="row draft-header-tools">${provisional?'':`<button type="button" class="primary draft-register" data-do="commit" ${!draft.length||p.errors.length?'disabled':''}>この宣言を登録</button><button type="button" class="draft-copy" data-do="copy-draft" ${canCopy?'':'disabled'}>宣言をコピー</button>`}<button class="draft-expand" data-do="tab" data-tab="${['draft','compare'].includes(tab)?'actions':'draft'}">${['draft','compare'].includes(tab)?'行動一覧へ':'宣言・期待値へ ↗'}</button></div></div><p class="subtle">組み合わせと消費を確認してから登録</p></div><div class="draft-body">${chargeStatus()}${draftChecks()}${draft.length?draftEntries().map(({r,i})=>`<div class="draft-row" data-category="${esc(r.action.group)}"><span class="draft-category">${esc(r.action.group)}</span><div class="row between"><button type="button" class="draft-action-copy" data-do="copy-draft-action" data-index="${i}" title="この行動をコピー"><b>${esc(r.action.name)}</b><span aria-hidden="true"> ⧉</span></button><button class="ghost small" data-do="remove-draft" data-index="${i}" aria-label="${esc(r.action.name)}を外す">×</button></div><p class="muted-small">${esc(r.action.note)}</p>${techniqueBonusView(r,i)}${Y.hasCharge(r.action)?`<p class="usage-note">チャージLv${r.chargeLevel??1}：完了時に命中・威力 +${3*(r.chargeLevel??1)}D</p>`:''}<div class="mini-fields">${Y.isTrap(r.action)?trapInputs(r,field=>`data-draft="${field}" data-index="${i}"`):''}${r.action.ppMode==='creation'?`<label>創造PP（宣言ごとに選択）<select data-draft="creationPP" data-index="${i}" aria-label="${esc(r.action.name)}の創造PP"><option value="">1〜10から選択</option>${Array.from({length:10},(_,n)=>`<option value="${n+1}" ${r.creationPP===n+1?'selected':''}>${n+1} PP</option>`).join('')}</select></label><p class="usage-note">固定追加 ${r.action.pp}PP ＋ 創造 ${r.creationPP??'未選択'}PP${r.creationPP!=null?' ＝ この技の消費 '+Y.declaredPP(r,c().state)+'PP':''}</p>`:''}${Y.hasCharge(r.action)?`<label>チャージLv<input type="number" min="1" max="${Y.declarationLevelLimit(c(),draft,r,'chargeLevel',desperate)}" step="1" data-draft="chargeLevel" data-index="${i}" value="${r.chargeLevel===undefined?1:r.chargeLevel??''}"></label>`:''}${r.action.itemTarget?`<label>使用対象<select data-draft="itemTarget" data-index="${i}"><option value="self" ${r.itemTarget!=='other'?'selected':''}>自分（回復を自動反映）</option><option value="other" ${r.itemTarget==='other'?'selected':''}>他者（自身は回復しない）</option></select></label>`:''}${(r.action.variableCosts||[]).map(k=>`<label>今回の${Y.labels[k]}消費${k==='factor'?'（Rd）':''}<input type="number" min="0" data-draft="owned-${k}" data-index="${i}" value="${r['owned-'+k]??''}" placeholder="0以上"></label>`).join('')}${r.action.level?`<label>${r.action.consumable?'使用個数':'Lv'}<input type="number" data-draft="level" data-index="${i}" min="1" max="${Y.declarationLevelLimit(c(),draft,r,'level',desperate)}" value="${r.level}"></label>`:''}${r.action.targets?`<label>補正先<select data-draft="target" data-index="${i}">${r.action.targets.map(t=>`<option value="${t}" ${r.target===t?'selected':''}>${Y.labels[t]||({damage:'ダメージ',skill:'技能・解除'})[t]}</option>`).join('')}</select></label>`:''}${r.action.roll&&r.itemTarget!=='other'?`<label>${r.action.rollDice*r.level}D6の出目<input type="number" data-draft="result" data-index="${i}" value="${r.result??''}" min="${r.action.rollDice*r.level}" max="${6*r.action.rollDice*r.level}" placeholder="実際の合計"></label><button class="small" data-do="roll" data-index="${i}" title="ランダムな実際の出目を入力">振る</button>`:''}</div></div>`).join(''):'<div class="empty-draft"><span class="plus">＋</span>行動一覧から行動を選ぶと、<br>ここで組み合わせを確認できます。</div>'}${draft.length?'<p class="pp-budget">実消費PP '+p.pp+' / 使用可能PP '+(c().state.pp-Y.reserved(c().state,'pp'))+(desperate?'（死力Lv'+desperate+'反映）':'')+'</p>':''}${draftTotals(p)}${draft.length&&p.errors.length?`<div class="error">${p.errors.map(esc).join('<br>')}</div>`:''}${draft.length&&p.warnings.length?`<div class="warning">${p.warnings.map(esc).join('<br>')}</div>`:''}${provisional?'':`<label style="margin-top:15px">行動メモ<textarea id="action-note" placeholder="対象・宣言・判定結果など">${esc(note)}</textarea></label>`}</div>${provisional?'':'<div class="draft-footer"><p class="subtle">登録した状態は、履歴から巻き戻せます。</p></div>'}</aside>`;}
 function declarationView(){return '<div class="declaration-comparison">'+progressControls()+draftView()+compareView()+'</div>';}
 
 function comparison(){return Y.comparisonContext(Y.checkRows(c().state,Y.resolveDeclarationRows(c(),draft)),compareOpts.selection||'auto');}
@@ -635,7 +653,8 @@ const handlers={
  'copy-status':()=>copyText(Y.resourceCopy(c(),'all'),'現在のステータスをコピーしました'),
  'export-token':()=>exportToken(),
   'copy-draft':()=>copyText(Y.declarationCopy(c(),Y.resolveDeclarationRows(c(),draftEntries().map(({r})=>r)),desperate,note),'今回の宣言をコピーしました'),
-  'copy-draft-action':el=>copyText(Y.declarationActionCopy(Y.resolveDeclarationRows(c(),[draft[Number(el.dataset.index)]])[0]),'行動をコピーしました'),
+  'copy-draft-action':el=>copyText(Y.declarationCopy(c(),Y.resolveDeclarationRows(c(),[draft[Number(el.dataset.index)]])),'行動をコピーしました'),
+  'copy-initiative-pass':()=>copyText(Y.declarationCopy(c(),[]),'イニシアティブ宣言をコピーしました'),
   options:optionsDialog,
   'set-theme':el=>setTheme(el.dataset.theme),
  'inventory-add':()=>inventoryDialog(),
@@ -717,7 +736,8 @@ window.addEventListener('ygg-open-popup',e=>{
    if(child.closed)return;
    const doc=child.document;
    if(surfaces.has(doc))return;
-   doc.open();doc.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+popupTitles[key]+' — 情報拡張装置【ウールヴハム】</title><link rel="stylesheet" href="https://ygg-round.example/styles.css?v=1.28"></head><body><input id="xlsx-file" type="file" accept=".xlsx" hidden><div id="app"></div><div id="toast" role="status"></div><dialog id="modal"><div id="modal-content"></div></dialog></body></html>');doc.close();
+   const stylesheet=document.querySelector('link[rel=stylesheet][href^="styles.css"]').href;
+   doc.open();doc.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+popupTitles[key]+' — 情報拡張装置【ウールヴハム】</title><link rel="stylesheet" href="'+esc(stylesheet)+'"></head><body><input id="xlsx-file" type="file" accept=".xlsx" hidden><div id="app"></div><div id="toast" role="status"></div><dialog id="modal"><div id="modal-content"></div></dialog></body></html>');doc.close();
    surfaces.set(doc,{tab:key});bindImport(doc);
    window.dispatchEvent(new CustomEvent('ulfhamr-surface-ready',{detail:doc}));
    for(const [type,handler,options] of surfaceListeners)listen(doc,type,handler,options);
@@ -836,8 +856,13 @@ listen(document,'submit',e=>{e.preventDefault();const f=e.target,d=new FormData(
   $('#modal').close();render();toast('HPを反映しました');return;
  }
  else if(f.id==='damage-form'){
-  if(!saveRecord(char=>Y.takeDamage(char,n('damageRaw'),d.get('damageKind'),String(d.get('damageNote')),{eligible:d.get('releaseDamage')!=='ignored',excludeGroup:d.get('releaseDamageExclude')})))return;
-  $('#modal').close();render();toast('被ダメージを記録しました');return;
+  const damage=n('damageRaw'),kind=d.get('damageKind'),memo=String(d.get('damageNote'));
+  const release={eligible:d.get('releaseDamage')!=='ignored',excludeGroup:d.get('releaseDamageExclude')};
+  const pending=registerHistory(char=>Y.takeDamage(char,damage,kind,memo,release),()=>{
+   $('#modal').close();toast('被ダメージを記録しました');
+  });
+  pending?.catch?.(error=>toast(error.message));
+  return;
  }
  else if(f.id==='symptom-form'){
   const char=c(),state=Y.clone(char.state),key=f.dataset.key;
@@ -903,11 +928,19 @@ function notifyLycoris(event,char=c()){
   if(previous){delta(unit.name+' HP',previous.state.hp,unit.state.hp);beforeUnits.delete(unit.id);}
   else changes.push(unit.name+' 展開（HP '+unit.state.hp+'/'+unit.state.hpMax+'）');
  }
- for(const unit of beforeUnits.values())changes.push(unit.name+' 展開終了');
+ for(const unit of beforeUnits.values()){
+  if(event.type==='damage'&&unit.id===event.detail.actorId){
+   const {before,after}=event.detail.actorHP;
+   delta(unit.name+' HP',before,after);
+  }
+  changes.push(unit.name+' 展開終了');
+ }
  if(event.type==='aa-cost'&&!changes.length)return;
  const payment=queuedCost(event.detail?.payment);
  if(payment)changes.push('AAで反映予定：'+payment);
- const text=`【ウールヴハム】${owner.name}：${event.type==='rollback'?'巻き戻し':event.type==='aa-cost'?'AAコスト処理':'宣言登録'}\n${event.title}\n${changes.join(' / ')||'リソースの変動なし'}`;
+ const label=event.type==='rollback'?'巻き戻し':event.type==='aa-cost'?'AAコスト処理':'宣言登録';
+ const heading=event.type==='damage'?event.title:`${label}\n${event.title}`;
+ const text=`【ウールヴハム】${owner.name}：${heading}\n${changes.join(' / ')||'リソースの変動なし'}`;
  window.dispatchEvent(new CustomEvent('ulfhamr-history-notify',{detail:{id:event.id,characterId:owner.id,text}}));
 }
 window.UlfhamrLycoris={

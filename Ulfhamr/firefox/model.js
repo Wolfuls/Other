@@ -7,6 +7,7 @@ const skillNames=['力技','威圧','観察眼','察知','知識','技術','隠�
 const phases={IN:'イニシアティブ',BA:'ビフォーアクション',AC:'アクション宣言',RE:'リアクション宣言',VS:'対抗宣言',RS:'リザルト',AA:'アフターアクション',EN:'エンド',EX:'探索'};
 const action=(id,name,pp,phases,note,extra={})=>({id,name,pp,hp:0,factor:0,rage:0,phases,note,group:'AE',...extra});
 const catalog=[
+action('initiative-pass','宣言なし',0,['IN'],'行動値だけを宣言します。',{group:'基本行動'}),
 action('release-check','解除判定',0,['BA','AA'],'自力で付与効果の解除を試みる。対象の応用技ごとに判定。',{group:'基本行動'}),
 action('misfire','暴発攻撃',0,['AC'],'制御異常の失敗で通常行動を置換。対象と使用する攻撃は卓上で決定。',{group:'基本行動',main:true}),
 action('melee','格闘攻撃',0,['AC'],'格闘攻撃力で攻撃。',{group:'基本行動',main:true,attack:'melee'}),
@@ -353,6 +354,9 @@ function declaredValue(c,key,rows=[],extra={}){
  if(key==='precision'&&rows.some(r=>r.action.id==='focus'))value.fixed+=Math.max(0,8-c.actions.filter(a=>a.group==='応用技').length);
  return value;
 }
+function initiativeValue(c,rows=[]){
+ return declaredValue(c,'initiative',rows,{fixed:c.state.initiativeDeclaredBonus||0}).fixed;
+}
 function comparisonContext(rows=[],selection='auto'){
  const choices={melee:{ownKey:'hit',enemyKey:'dodge',attack:'melee'},weapon:{ownKey:'hit',enemyKey:'dodge',attack:'weapon'},power:{ownKey:'hit',enemyKey:'dodge',attack:'power'},mental:{ownKey:'ss',enemyKey:'ss',attack:'power'},dodge:{ownKey:'dodge',enemyKey:'hit',defending:true},sense:{ownKey:'ss',enemyKey:'ss',defending:true}};
  let value=choices[selection],inferred=false;
@@ -426,7 +430,12 @@ function specOver(c,action,rows){
  const bonus=Math.min(3,next.reduce((total,row)=>total+Number(row.level||1),0));
  return Math.max(0,action.spec-effective(c,'spec').fixed-bonus);
 }
-function available(c,a,rows=[]){if(!api.actorAction(c,a)||c.state.creatureBlocked==='ended')return 'このクリーチャーは宣言できません';const blocked=api.creaturePhaseReason(c,c.state.phase);if(blocked)return blocked;const charging=chargeReason(c,a);if(charging)return charging;if(a.spec<0)return '常時効果（'+(-a.spec)+' SP圧迫・宣言不要）';const owned=api.ownedReason(c,a);if(owned)return owned;if(a.pp===null||a.spec===null)return a.ppMode==='creation'?'固定追加PP・必要スペックを確認してください':'消費PP・必要スペックを確認してください';if(!phaseAllowed(a,c.state,rows))return 'このフェイズでは宣言不可';const why=api.timingReason(a,c.state);if(why)return why;if(['AC','RE'].includes(c.state.phase)&&a.group==='基本行動'&&rows.some(r=>r.action.group==='基本行動'&&!sameAction(r.action,a)))return '基本行動は1つの宣言に1つまで';const u=c.state.usage;
+function available(c,a,rows=[]){if(!api.actorAction(c,a)||c.state.creatureBlocked==='ended')return 'このクリーチャーは宣言できません';const blocked=api.creaturePhaseReason(c,c.state.phase);if(blocked)return blocked;const charging=chargeReason(c,a);if(charging)return charging;if(a.spec<0)return '常時効果（'+(-a.spec)+' SP圧迫・宣言不要）';const owned=api.ownedReason(c,a);if(owned)return owned;if(a.pp===null||a.spec===null)return a.ppMode==='creation'?'固定追加PP・必要スペックを確認してください':'消費PP・必要スペックを確認してください';if(!phaseAllowed(a,c.state,rows))return 'このフェイズでは宣言不可';
+ if(c.state.phase==='IN'){
+  const pass=a.id==='initiative-pass';
+  if(rows.some(r=>(r.action.id==='initiative-pass')!==pass))return '「宣言なし」は単独で登録してください';
+ }
+ const why=api.timingReason(a,c.state);if(why)return why;if(['AC','RE'].includes(c.state.phase)&&a.group==='基本行動'&&rows.some(r=>r.action.group==='基本行動'&&!sameAction(r.action,a)))return '基本行動は1つの宣言に1つまで';const u=c.state.usage;
  if(a.limit==='round'&&u[a.id+'@'+c.state.round])return 'このラウンドで使用済み';if(a.limit==='battle'&&u[a.id])return 'このバトルで使用済み';if(a.limit==='session2'&&(u.replacement||0)>=2)return '置き換えAEを2回使用済み';if(a.replace!==undefined&&c.state.pp<=3)return '残PP4以上が必要';if(specOver(c,a,rows)>=6)return 'SO6以上の応用技は宣言できません';if(a.group!=='応用技'&&a.spec>0&&a.spec>effective(c,'spec').fixed)return '必要スペック不足';return '';}
 function preview(c,rows,desperate=0){const originalRows=rows;rows=resolveDeclarationRows(c,rows);const s=c.state;let freeRagePP=0;let hp=0,pp=0,factor=0,rage=0,rhp=0,rpp=0,spent=0;let errors=[],warnings=[];const names=rows.map(r=>r.action.id);let cons=0;const seen=new Set();
  for(const r of originalRows){const why=chargeReason(c,r.action);if(why)errors.push(why);}
@@ -499,13 +508,26 @@ function record(c,title,next,detail={},type='action'){
  const event={id:id(),time:new Date().toISOString(),type,title,round:before.round,phase:c.state.phase,before,after,detail:clone(detail)};
  master.state=clone(after);master.history.push(event);return event;
 }
-function commit(c,rows,desperate=0,note=''){const p=preview(c,rows,desperate);if(!rows.length)throw Error('行動を選んでください');if(p.errors.length)throw Error(p.errors.join('\n'));rows=resolveDeclarationRows(c,rows);const next=p.after;
+function commit(c,rows,desperate=0,note=''){
+ const p=preview(c,rows,desperate);
+ if(!rows.length)throw Error('行動を選んでください');
+ if(p.errors.length)throw Error(p.errors.join('\n'));
+ rows=resolveDeclarationRows(c,rows);
+ const next=p.after;
+ const initiative=c.state.phase==='IN'?initiativeValue(c,rows):null;
+ if(initiative!==null){
+  const added=initiative-initiativeValue(c);
+  if(added)next.initiativeDeclaredBonus=(c.state.initiativeDeclaredBonus||0)+added;
+ }
  for(const r of rows){const a=r.action;if(a.limit==='round')next.usage[a.id+'@'+next.round]=true;if(a.limit==='battle')next.usage[a.id]=true;if(a.replace!==undefined)next.usage.replacement=(next.usage.replacement||0)+1;if(a.id==='skip')next.buffs.push({id:id(),name:'行動放棄：次ラウンドIN +4',target:'self',stat:'initiative',flat:4,dice:0,mult:1,active:false,startRound:next.round+1,endRound:next.round+1,release:{kind:'none'}});}
  const payment=api.declare(c,next,rows,p,desperate);
  api.applyCreatureDeclaration(c,rows,next);
  if(!c.creature)appendRagePending(next,c.state.rage,c.activation);
  const resolved=rows.map(r=>({...clone(r),declaredPP:declaredPP(r,c.state)}));
- return record(c,rows.map(r=>r.action.name+(r.action.ppMode==='creation'?'〔創造'+r.creationPP+'PP＋固定追加'+r.action.pp+'PP〕':r.level>1?' Lv'+r.level:'')+(hasCharge(r.action)?'〔チャージLv'+(r.chargeLevel??1)+'〕':'')+(r.action.chargeStep==='release'?'〔'+r.action.chargeCount+'カウント・命中/威力+'+(3*r.action.chargeCount)+'D〕':'')).join(' ＋ '),next,{...p,after:undefined,rows:resolved,note,desperate,...(payment?{payment}: {})});}
+ const actions=rows.map(r=>r.action.name+(r.action.ppMode==='creation'?'〔創造'+r.creationPP+'PP＋固定追加'+r.action.pp+'PP〕':r.level>1?' Lv'+r.level:'')+(hasCharge(r.action)?'〔チャージLv'+(r.chargeLevel??1)+'〕':'')+(r.action.chargeStep==='release'?'〔'+r.action.chargeCount+'カウント・命中/威力+'+(3*r.action.chargeCount)+'D〕':'')).join(' ＋ ');
+ const title=initiative===null?actions:'行動値'+initiative+'、'+actions;
+ return record(c,title,next,{...p,after:undefined,rows:resolved,note,desperate,...(initiative===null?{}:{initiative}),...(payment?{payment}:{})});
+}
 function declarationActionCopy(row){
  const a=row.action,details=[],level=Number(row.level||1);
  if(isTrap(a))details.push(({install:'設置',release:'解放',activate:'起動'})[trapStage(row)]);
@@ -521,11 +543,14 @@ function declarationActionCopy(row){
  return String(a.name??'').replace(/\r\n?/g,'\n').trim()+(details.some(Boolean)?'（'+details.filter(Boolean).join('・')+'）':'');
 }
 function declarationCopy(c,rows,desperate=0,note=''){
- if(!rows.length)return '';
- const lines=rows.map(declarationActionCopy);
+ const inInitiative=c?.state?.phase==='IN';
+ const noActions=inInitiative&&(!rows.length||rows.every(r=>r.action.id==='initiative-pass'));
+ const lines=noActions?[]:rows.map(declarationActionCopy);
+ if(inInitiative)lines.unshift('行動値'+initiativeValue(c,rows)+(noActions?'、宣言なし':''));
+ if(!lines.length)return '';
  if(desperate)lines.push('死力 Lv'+desperate);
  if(String(note).trim())lines.push(String(note).replace(/\r\n?/g,'\n'));
- return lines.join('\n');
+ return lines.join('\n').replace(/[\s＠@]+$/u,'')+'＠';
 }
 function rollback(c,eventId){c=c.master||c;const e=c.history.find(e=>e.id===eventId);const next=eventId==='initial'?c.initial:e?.after;if(!next)throw Error('履歴が見つかりません');const restored=clone(next);migratePending(restored,c.activation);return record(c,'巻き戻し：'+(e?.title||'読み込み時'),restored,{target:eventId},'rollback');}
 const rageSteps=[50,60,70,80,90,100,110,120,130,140,150];
@@ -563,6 +588,7 @@ function nextRound(c){
  const s=clone(c.state);s.round++;
  for(const actor of [s,...(s.creatures||[]).map(unit=>unit.state)]){
   api.parkAll(actor);actor.phase='IN';actor.mainUsed=false;
+  delete actor.initiativeDeclaredBonus;
   for(const b of actor.buffs){if(b.startRound&&s.round>=b.startRound)b.active=true;if(b.endRound&&s.round>b.endRound)b.active=false;}
  }
  return record(c,'ラウンド '+s.round+' 開始',s,{},'round');
@@ -627,7 +653,7 @@ function validateDatabase(data){
  const fail=()=>{throw Error('バックアップのデータ形式が不正です');};
  const finite=x=>typeof x==='number'&&Number.isFinite(x);
  const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9-]+$/.test(x);
- const state=s=>{api.validateSession(s,fail);api.validateTurns(s,fail);if(!s||!Array.isArray(s.buffs)||!s.opponent||!s.usage)fail();for(const k of ['hp','pp','rage','factor','spent','hpMax','ppMax','round'])if(!finite(s[k]))fail();if(s.traps!==undefined){if(!Array.isArray(s.traps))fail();const ids=new Set();for(const t of s.traps){if(!t||!validId(t.id)||ids.has(t.id)||!t.source||!isTrap(t.source)||typeof t.source.name!=='string'||!['self','ally','enemy','field'].includes(t.target)||typeof t.label!=='string'||typeof t.trigger!=='string'||!t.values)fail();ids.add(t.id);for(const k of ['hit','ss','melee','weapon','power'])if(!t.values[k]||!finite(t.values[k].fixed)||!finite(t.values[k].dice))fail();}}if(s.charge!=null){const q=s.charge;if(!q||!validId(q.id)||!q.source||!validId(q.source.id)||typeof q.source.name!=='string'||!hasCharge(q.source)||!Number.isSafeInteger(q.level)||q.level<1||!Number.isSafeInteger(q.count)||q.count<1||q.count>q.level)fail();}if(s.explorationCheck!==undefined){const q=s.explorationCheck;if(!q||typeof q!=='object'||Array.isArray(q))fail();for(const k of ['ownFixed','ownDice','targetFixed','targetDice'])if(q[k]!=null&&(!Number.isInteger(q[k])||Math.abs(q[k])>10000||(k.endsWith('Dice')&&(q[k]<0||q[k]>100))))fail();}if(s.info!==undefined&&typeof s.info!=='string')fail();if(s.spent<0||s.round<1||!phases[s.phase])fail();if(s.battlePhase!==undefined&&(!Object.hasOwn(phases,s.battlePhase)||s.battlePhase==='EX'))fail();if(s.bp!==undefined){if(!s.bp||typeof s.bp!=='object'||Array.isArray(s.bp))fail();if(s.bp.enabled!==undefined&&typeof s.bp.enabled!=='boolean')fail();for(const k of ['statsIncluded','damageIncluded','defenseIncluded','ppIncluded','hitIncluded','dodgeIncluded','initiativeIncluded','meleeIncluded','weaponIncluded','powerIncluded'])if(s.bp[k]!==undefined&&s.bp[k]!==null&&typeof s.bp[k]!=='boolean')fail();}if(s.opponent.checkKey!==undefined&&!['hit','dodge','ss'].includes(s.opponent.checkKey))fail();if(s.opponent.checks!==undefined&&!validOpponentChecks(s.opponent.checks))fail();if(s.opponent.rage!==undefined&&!finite(s.opponent.rage))fail();if(s.opponent.activation!==undefined&&typeof s.opponent.activation!=='string')fail();for(const b of s.buffs){api.validateReleaseBuff(b,fail);if(!validId(b.id)||typeof b.name!=='string'||!['self','enemy','both'].includes(b.target)||!finite(b.flat)||!finite(b.dice)||!finite(b.mult))fail();if(b.effects!==undefined){if(!Array.isArray(b.effects)||!b.effects.length)fail();for(const e of b.effects)if(typeof e.stat!=='string'||!finite(e.flat)||!finite(e.dice)||!finite(e.mult))fail();}}for(const k of['fixed','dice','defense','resist','hp'])if(!finite(s.opponent[k]))fail();};
+ const state=s=>{api.validateSession(s,fail);api.validateTurns(s,fail);if(!s||!Array.isArray(s.buffs)||!s.opponent||!s.usage)fail();if(s.initiativeDeclaredBonus!==undefined&&!Number.isSafeInteger(s.initiativeDeclaredBonus))fail();for(const k of ['hp','pp','rage','factor','spent','hpMax','ppMax','round'])if(!finite(s[k]))fail();if(s.traps!==undefined){if(!Array.isArray(s.traps))fail();const ids=new Set();for(const t of s.traps){if(!t||!validId(t.id)||ids.has(t.id)||!t.source||!isTrap(t.source)||typeof t.source.name!=='string'||!['self','ally','enemy','field'].includes(t.target)||typeof t.label!=='string'||typeof t.trigger!=='string'||!t.values)fail();ids.add(t.id);for(const k of ['hit','ss','melee','weapon','power'])if(!t.values[k]||!finite(t.values[k].fixed)||!finite(t.values[k].dice))fail();}}if(s.charge!=null){const q=s.charge;if(!q||!validId(q.id)||!q.source||!validId(q.source.id)||typeof q.source.name!=='string'||!hasCharge(q.source)||!Number.isSafeInteger(q.level)||q.level<1||!Number.isSafeInteger(q.count)||q.count<1||q.count>q.level)fail();}if(s.explorationCheck!==undefined){const q=s.explorationCheck;if(!q||typeof q!=='object'||Array.isArray(q))fail();for(const k of ['ownFixed','ownDice','targetFixed','targetDice'])if(q[k]!=null&&(!Number.isInteger(q[k])||Math.abs(q[k])>10000||(k.endsWith('Dice')&&(q[k]<0||q[k]>100))))fail();}if(s.info!==undefined&&typeof s.info!=='string')fail();if(s.spent<0||s.round<1||!phases[s.phase])fail();if(s.battlePhase!==undefined&&(!Object.hasOwn(phases,s.battlePhase)||s.battlePhase==='EX'))fail();if(s.bp!==undefined){if(!s.bp||typeof s.bp!=='object'||Array.isArray(s.bp))fail();if(s.bp.enabled!==undefined&&typeof s.bp.enabled!=='boolean')fail();for(const k of ['statsIncluded','damageIncluded','defenseIncluded','ppIncluded','hitIncluded','dodgeIncluded','initiativeIncluded','meleeIncluded','weaponIncluded','powerIncluded'])if(s.bp[k]!==undefined&&s.bp[k]!==null&&typeof s.bp[k]!=='boolean')fail();}if(s.opponent.checkKey!==undefined&&!['hit','dodge','ss'].includes(s.opponent.checkKey))fail();if(s.opponent.checks!==undefined&&!validOpponentChecks(s.opponent.checks))fail();if(s.opponent.rage!==undefined&&!finite(s.opponent.rage))fail();if(s.opponent.activation!==undefined&&typeof s.opponent.activation!=='string')fail();for(const b of s.buffs){api.validateReleaseBuff(b,fail);if(!validId(b.id)||typeof b.name!=='string'||!['self','enemy','both'].includes(b.target)||!finite(b.flat)||!finite(b.dice)||!finite(b.mult))fail();if(b.effects!==undefined){if(!Array.isArray(b.effects)||!b.effects.length)fail();for(const e of b.effects)if(typeof e.stat!=='string'||!finite(e.flat)||!finite(e.dice)||!finite(e.mult))fail();}}for(const k of['fixed','dice','defense','resist','hp'])if(!finite(s.opponent[k]))fail();};
  if(data?.version!==1||!Array.isArray(data.characters)||data.characters.length>200)fail();
  for(const c of data.characters){
   if(!c||!Array.isArray(c.history)||!Array.isArray(c.actions))fail();
@@ -650,7 +676,7 @@ function validateDatabase(data){
  }
  return data;
 }
-const api={rageThresholds,appendRagePending,pendingLabel,trapActions,trapInstalling,trapStage,trapNeedsCheck,isTrap,attackCheck,chargeActions,allActions,resolveDeclarationRows,chargeReason,cancelCharge,ppBudget,declarationLevelLimit,techniqueBonuses,explorationInputs,hasCharge,techniqueEffects,isMental,desperateLimit,comparisonContext,opponentCheck,withOpponentCheck,validOpponentChecks,declarationInputError,declarationKeys,declaredValue,clone,id,labels,skillNames,phases,catalog,emptyCharacter,fromCells,detectBPSheet,activation,bpConfig,bpIncluded,bpBonuses,setBP,damageReduction,reduceDamage,damageTaken,takeDamage,modifiers,specPressure,effective,declaredPP,costLabel,isBattle,phaseAllowed,sameAction,actionMatches,setMode,available,preview,record,commit,declarationActionCopy,declarationCopy,rollback,nextRound,checkDistribution,damageMean,compare,validateDatabase};
+const api={rageThresholds,appendRagePending,pendingLabel,trapActions,trapInstalling,trapStage,trapNeedsCheck,isTrap,attackCheck,chargeActions,allActions,resolveDeclarationRows,chargeReason,cancelCharge,ppBudget,declarationLevelLimit,techniqueBonuses,explorationInputs,hasCharge,techniqueEffects,isMental,desperateLimit,comparisonContext,opponentCheck,withOpponentCheck,validOpponentChecks,declarationInputError,declarationKeys,declaredValue,initiativeValue,clone,id,labels,skillNames,phases,catalog,emptyCharacter,fromCells,detectBPSheet,activation,bpConfig,bpIncluded,bpBonuses,setBP,damageReduction,reduceDamage,damageTaken,takeDamage,modifiers,specPressure,effective,declaredPP,costLabel,isBattle,phaseAllowed,sameAction,actionMatches,setMode,available,preview,record,commit,declarationActionCopy,declarationCopy,rollback,nextRound,checkDistribution,damageMean,compare,validateDatabase};
 Object.assign(api,(root.YggSessionModel||(typeof require==='function'?require('./session-model.js'):null))(api,root.YggOwnedCatalog||(typeof require==='function'?require('./owned-catalog.js'):[])));
 Object.assign(api,(root.YggRoundModel||(typeof require==='function'?require('./round-model.js'):null))(api));
 Object.assign(api,(root.YggReleaseModel||(typeof require==='function'?require('./release-model.js'):null))(api));
