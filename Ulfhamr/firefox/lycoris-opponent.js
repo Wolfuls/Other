@@ -45,7 +45,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const labels={hp:'相手HP',fixed:'判定の固定値',dice:'判定ダイス数',defense:'防御力',resist:'抵抗力',rage:'暴走率'};
 async function activeTab(){
  const tab=await root.UlfHost.currentTab();
- if(!tab?.url?.startsWith('https://udonarium-lycoris.ddns.net/'))throw Error('リコリスのタブを選択してください。');
+ if(!UlfRooms.fromUrl(tab?.url))throw Error('卓のタブを選択してください。');
  return tab;
 }
 async function send(tabId,payload){
@@ -55,7 +55,7 @@ async function send(tabId,payload){
 }
 function readError(error){
  const message=error?.message||'コマを読み込めませんでした。';
- return /receiving end|Could not establish/i.test(message)?'リコリスを再読み込みしてから、一覧を更新してください。':message;
+ return /receiving end|Could not establish/i.test(message)?'卓を再読み込みしてから、一覧を更新してください。':message;
 }
 function bindPicker(doc){
 let candidates=[],selected=null,context=null,tabId=null,busy=false;
@@ -74,7 +74,7 @@ function draw(){
 }
 async function scan(){
  context=root.UlfhamrLycoris.snapshot();if(!context)throw Error('先にキャラクターを選択してください。');tabId=(await activeTab()).id;
- candidates=await send(tabId,{type:'list-sheets'});if(!candidates.length)throw Error('リコリスで比較したいコマのキャラクターシートを開いてください。');
+ candidates=await send(tabId,{type:'list-sheets'});if(!candidates.length)throw Error('卓で比較したいコマのキャラクターシートを開いてください。');
  selected=candidates.find(s=>s.name!==context.name)||candidates[0];draw();
 }
 async function apply(){
@@ -124,7 +124,7 @@ function bindReleasePicker(doc){
   checkForm(p,actorId);
   if((await activeTab()).id!==tab.id)throw Error('対象タブが変わりました。一覧を更新してください。');
   checkForm(p,actorId);
-  if(!sheets.length)throw Error('リコリスで付与側のコマの「詳細を表示」を開いてください。');
+  if(!sheets.length)throw Error('卓で付与側のコマの「詳細を表示」を開いてください。');
   sessions.set(p,{sheets,tabId:tab.id,actorId});
   const choices=p.querySelector('[data-lyc-release-choices]');
   choices.innerHTML='<div class="form-grid two"><label>付与側のコマ<select data-lyc-release-sheet>'+

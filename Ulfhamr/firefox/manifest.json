@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "情報拡張装置【ウールヴハム】",
-  "version": "1.0.37",
+  "version": "1.0.39",
   "description": "ユグドラシルRWのセッションを補助します。",
   "browser_specific_settings": {
     "gecko": {
@@ -15,6 +15,8 @@
   },
   "background": {
     "scripts": [
+      "extension-api.js",
+      "room-sites.js",
       "background.js",
       "desktop-link.js"
     ]
@@ -28,14 +30,18 @@
     "nativeMessaging"
   ],
   "host_permissions": [
-    "https://udonarium-lycoris.ddns.net/*"
+    "https://udonarium-lycoris.ddns.net/*",
+    "https://axe.xelltis.com/*"
   ],
   "content_scripts": [
     {
       "matches": [
-        "https://udonarium-lycoris.ddns.net/*"
+        "https://udonarium-lycoris.ddns.net/*",
+        "https://axe.xelltis.com/*"
       ],
       "js": [
+        "extension-api.js",
+        "room-sites.js",
         "panel-stack.js",
         "lycoris-content.js",
         "lycoris-token-bridge.js",
@@ -45,8 +51,14 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://udonarium-lycoris.ddns.net/*"],
-      "js": ["lycoris-room-message.js", "lycoris-room-token.js"],
+      "matches": [
+        "https://udonarium-lycoris.ddns.net/*",
+        "https://axe.xelltis.com/*"
+      ],
+      "js": [
+        "lycoris-room-message.js",
+        "lycoris-room-token.js"
+      ],
       "world": "MAIN",
       "run_at": "document_idle"
     }
@@ -59,7 +71,8 @@
         "Ulfhamr.svg"
       ],
       "matches": [
-        "https://udonarium-lycoris.ddns.net/*"
+        "https://udonarium-lycoris.ddns.net/*",
+        "https://axe.xelltis.com/*"
       ]
     }
   ]

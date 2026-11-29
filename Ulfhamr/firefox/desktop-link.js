@@ -29,7 +29,8 @@ function dropLink(link,reason){
 }
 async function connectDesktop(tabId){
  const tab=await browser.tabs.get(tabId);
- if(!allowed(tab.url))throw Error('リコリスの卓で接続してください。');
+ const room=UlfRooms.fromUrl(tab.url);
+ if(!room)throw Error('対応する卓で接続してください。');
  if(desktopLink){
   if(desktopLink.tabId===tabId)return desktopLink.opened;
   throw Error('別の卓と接続中です。Windows版で接続を切り替えてください。');
@@ -40,7 +41,7 @@ async function connectDesktop(tabId){
  link.opened=new Promise((resolve,reject)=>{link.resolve=resolve;link.reject=reject;});
  desktopLink=link;
  link.timer=setTimeout(()=>dropLink(link,'Windows版から応答がありません。アプリを起動して連携を有効にしてください。'),8000);
- port.onDisconnect.addListener(()=>dropLink(link,port.error?.message?'Windows版の「Firefox連携を有効にする」を確認してください。'+port.error.message:'Windows版との接続が終了しました。'));
+ port.onDisconnect.addListener(()=>{const error=port.error?.message||browser.runtime.lastError?.message;dropLink(link,error?'Windows版の「ブラウザ連携を有効にする」を確認してください。'+error:'Windows版との接続が終了しました。');});
  port.onMessage.addListener(async m=>{
   if(desktopLink!==link)return;
   if(m?.kind==='error'){dropLink(link,String(m.error));return;}
@@ -55,13 +56,13 @@ async function connectDesktop(tabId){
   catch(e){reply={error:e.message||String(e)};}
   if(desktopLink===link)port.postMessage({kind:'reply',session:link.session,id:m.id,...reply});
  });
- port.postMessage({kind:'attach',session:link.session});
+ port.postMessage({kind:'attach',session:link.session,room:room.id});
  return link.opened;
 }
-browser.runtime.onMessage.addListener((m,sender)=>{
+UlfExtension.onMessage((m,sender)=>{
  if(m?.channel!=='ulfhamr-desktop'||sender.id!==browser.runtime.id||sender.url?.split(/[?#]/)[0]!==browser.runtime.getURL('index.html'))return;
  const id=sender.tab?.id;
- if(!Number.isInteger(id))return Promise.reject(Error('リコリス内のウールヴハムから操作してください。'));
+ if(!Number.isInteger(id))return Promise.reject(Error('卓内のウールヴハムから操作してください。'));
  if(m.type==='state')return Promise.resolve(linkState(id));
  if(m.type==='connect')return connectDesktop(id);
  if(m.type==='disconnect'&&desktopLink?.tabId===id)dropLink(desktopLink,'接続を終了しました。');

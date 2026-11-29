@@ -27,5 +27,5 @@ try {
  Write-Host ('Updated to '+$next.version)
  Write-Host ('Backup: '+$backup)
  Write-Host 'Firefox: about:debugging#/runtime/this-firefox -> Reload Ulfhamr.'
- Write-Host 'Then reload the Lycoris tab. Do not remove the add-on.'
+ Write-Host 'Then reload your tabletop tab. Do not remove the add-on.'
 } catch {Write-Host ('UPDATE FAILED: '+$_.Exception.Message);exit 1}

@@ -9,11 +9,13 @@
  .panel[hidden],.bookmark[hidden]{display:none}.bar{display:flex;gap:6px;align-items:center;background:#193b2d;padding:5px;flex:none}.grip{flex:1;text-align:left;cursor:move;touch-action:none;border:0;background:transparent;font-weight:700}.bar img{width:19px;height:19px;vertical-align:middle;margin-right:6px}
  iframe{width:100%;height:100%;border:0;flex:1;min-height:0;background:#f4f5f0}.resize{position:absolute;right:0;bottom:0;width:20px;height:20px;padding:0;cursor:nwse-resize;touch-action:none;border-radius:5px 0 0 0}.shield{display:none;position:absolute;inset:40px 0 0}.moving .shield{display:block}
  </style><button class="bookmark" aria-label="ウールヴハムを開く">ウールヴハム</button><section class="panel" hidden aria-label="情報拡張装置【ウールヴハム】"><header class="bar"><button class="grip" title="ドラッグまたは矢印キーで移動"><img alt="">ウールヴハム</button><button class="reset" title="位置とサイズを元に戻す">整列</button><button class="fold" aria-label="ウールヴハムを畳む">畳む</button></header><div class="shield"></div><button class="resize" aria-label="パネルのサイズ変更" title="ドラッグまたは矢印キーでサイズ変更">◢</button></section>`;
+ const axe=UlfRooms.fromUrl(location.href)?.id==='axe';
+ if(axe)host.style.zIndex='1';
  document.body.append(host);
  for(const type of ['pointerdown','pointerup','mousedown','mouseup','click','dblclick','wheel','keydown','keyup'])host.addEventListener(type,e=>e.stopPropagation());
  const q=s=>shadow.querySelector(s),panel=q('.panel'),bookmark=q('.bookmark');q('img').src=browser.runtime.getURL('Ulfhamr.svg');
  let box={x:Math.max(8,innerWidth-620),y:60,w:600,h:Math.min(820,innerHeight-80)},frame,opened=false,interacted=false;
- function raise(){UlfPanelStack.raise(host,document.querySelectorAll('.draggable-panel'));}
+ function raise(){UlfPanelStack.raise(host,document.querySelectorAll('.draggable-panel'),axe);}
  host.addEventListener('pointerdown',raise,true);
  window.addEventListener('message',e=>{if(frame&&opened&&e.source===frame.contentWindow&&e.origin===new URL(browser.runtime.getURL('/')).origin&&e.data?.channel==='ulfhamr-panel-focus')raise();});
  function layout(){box.w=Math.max(Math.min(320,innerWidth-16),Math.min(box.w,innerWidth-16));box.h=Math.max(Math.min(240,innerHeight-16),Math.min(box.h,innerHeight-16));box.x=Math.max(8,Math.min(box.x,innerWidth-box.w-8));box.y=Math.max(8,Math.min(box.y,innerHeight-box.h-8));Object.assign(panel.style,{left:box.x+'px',top:box.y+'px',width:box.w+'px',height:box.h+'px'});}
@@ -28,5 +30,6 @@
  }
  drag(q('.grip'),false);drag(q('.resize'),true);window.addEventListener('resize',layout);
  browser.storage.local.get('ulfhamrPanelBox').then(v=>{const b=v.ulfhamrPanelBox;if(!interacted&&b&&['x','y','w','h'].every(k=>Number.isFinite(b[k]))){box=b;layout();}}).catch(()=>{});
- browser.runtime.onMessage.addListener(m=>{if(m?.channel==='ulfhamr-panel'&&m.type==='toggle'){toggle();return Promise.resolve({ok:true});}});layout();
+ UlfExtension.onMessage(m=>{if(m?.channel==='ulfhamr-panel'&&['toggle','open'].includes(m.type)){toggle(m.type==='open'?true:undefined);return Promise.resolve({ok:true});}});layout();
+ browser.runtime.sendMessage({channel:'ulfhamr-panel-ready'}).then(reply=>{if(reply?.open&&!interacted)toggle(true);});
 })();

@@ -4,10 +4,10 @@
 (() => {
 'use strict';
 const requests=new Map();let active=null;
-const board=()=>document.querySelector('#app-game-table');
+const board=()=>document.querySelector('#app-game-table,game-table [data-testid="table-scene"]');
 const tokenNodes=()=>Array.from(document.querySelectorAll('game-character'));
 function matches(node,name){
- return Array.from(node.querySelectorAll('.flat-character-name-text,.simple-character-name .has-length-limit,.name-tag .has-length-limit,.topdown-name-tag .has-length-limit')).some(el=>{
+ return Array.from(node.querySelectorAll('[data-testid="piece-name"],.flat-character-name-text,.simple-character-name .has-length-limit,.name-tag .has-length-limit,.topdown-name-tag .has-length-limit')).some(el=>{
   const label=el.cloneNode(true);for(const mark of label.querySelectorAll('.memo-mark'))mark.remove();return label.textContent.trim()===name.trim();
  });
 }
@@ -15,8 +15,8 @@ function validate(m){
  if(!/^[a-zA-Z0-9_-]{8,100}$/.test(m.requestId||''))throw Error('追加要求が不正です。');
  if(typeof m.name!=='string'||!m.name.trim()||m.name.length>500)throw Error('キャラクター名を確認してください。');
  if(typeof m.archive!=='string'||m.archive.length>2000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.archive))throw Error('コマデータが不正です。');
- if(location.origin!=='https://udonarium-lycoris.ddns.net')throw Error('リコリスのページで操作してください。');
- if(!board()||document.querySelector('.bundle-loading-overlay'))throw Error('リコリスの盤面を開き、読み込みが完了してから追加してください。');
+ if(!UlfRooms.fromUrl(location.origin))throw Error('対応する卓のページで操作してください。');
+ if(!board()||document.querySelector('.bundle-loading-overlay'))throw Error('卓の盤面を開き、読み込みが完了してから追加してください。');
 }
 function create(m){
  validate(m);
@@ -33,14 +33,14 @@ function create(m){
   timer=setTimeout(()=>finish('unconfirmed'),15000);
   try{
    const delivered=!document.dispatchEvent(new CustomEvent('ulfhamr-token-drop',{detail:m.archive,cancelable:true}));
-   if(!delivered){finish(null,Error('Firefox 128以降でリコリスを再読み込みしてから、コマを追加してください。'));return;}
+   if(!delivered){finish(null,Error('卓を再読み込みしてから、コマを追加してください。'));return;}
    inspect();
   }catch(e){finish('unconfirmed');}
  });
  requests.set(m.requestId,task);if(requests.size>30)requests.delete(requests.keys().next().value);
  return task;
 }
-browser.runtime.onMessage.addListener((m,sender)=>{
+UlfExtension.onMessage((m,sender)=>{
  if(m?.channel!=='ulfhamr-lycoris-v1'||m.type!=='create-token')return;
  if(sender?.id!==browser.runtime.id)return Promise.resolve({ok:false,error:'拡張機能からの要求だけを受け付けます。'});
  return Promise.resolve().then(()=>create(m)).then(data=>({ok:true,data}),error=>({ok:false,error:error.message}));

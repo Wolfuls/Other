@@ -4,7 +4,7 @@ let uiDocument=document;
 const surfaces=new Map([[document,{tab:"actions"}]]), popupTitles={actions:"行動一覧",draft:"宣言・期待値",compare:"期待値",buffs:"盤面の補正",history:"行動履歴",character:"キャラ設定"};
 const Y=Ygg,$=s=>uiDocument.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const firefoxMode=!!document.getElementById('lycoris-integration');
-const WINDOWS_FILE='Ulfhamr-Windows-v1.49.zip',WINDOWS_DOWNLOAD=(firefoxMode?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/')+WINDOWS_FILE;
+const WINDOWS_FILE='Ulfhamr-Windows-v1.51.zip',WINDOWS_DOWNLOAD=(firefoxMode?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/')+WINDOWS_FILE;
 const dataStore=firefoxMode?window.UlfStorage:localStorage;
 const desktopRoom=!!window.chrome?.webview&&location.origin==='https://ygg-round.example';
 const roomTools=firefoxMode||desktopRoom;
@@ -76,7 +76,7 @@ function actorPicker(char){
  return `<div class="actor-picker">${select('companion-actor','操作対象',char.creature?char.id:'',choices)}${char.creature?'<span class="usage-note">PP・因子Dは共有</span>':''}</div>`;
 }
 function characterStatus(char){return `<div class="character-status"><div class="character-title"><select id="companion-character" aria-label="キャラクター">${db.characters.map(x=>`<option value="${esc(x.id)}" ${x.id===master().id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="small" data-do="import" title="キャラシートを読み込む">＋ 読込</button></div>${actorPicker(char)}${resourceBar(char)}</div>`;}
-async function exportToken(){const char=c();if(!char)return;try{const bytes=await UlfToken.archive(char,Y,JSZip,UlfTokenImage);download(bytes,'Ulfhamr-Token.zip','application/zip');toast('コマを書き出しました。ZIPをリコリスへドロップし、コマのシートを開いて相手を選択してください。');}catch(e){toast('コマを書き出せませんでした：'+e.message);}}
+async function exportToken(){const char=c();if(!char)return;try{const bytes=await UlfToken.archive(char,Y,JSZip,UlfTokenImage);download(bytes,'Ulfhamr-Token.zip','application/zip');toast('コマを書き出しました。ZIPを卓へドロップし、コマのシートを開いて相手を選択してください。');}catch(e){toast('コマを書き出せませんでした：'+e.message);}}
 function renderOne(){const char=c();if(char&&!db.activeId)db.activeId=master().id;
 $('#app').innerHTML=`<div class="app-shell"><aside class="sidebar"><div class="brand"><div class="brand-mark">${symbol}</div><div><strong>情報拡張装置<br>【ウールヴハム】</strong><small>SESSION COMPANION</small></div></div><div><div class="side-label">CHARACTERS <span>${db.characters.length.toString().padStart(2,'0')}</span></div><div class="side-characters">${db.characters.map((x,i)=>`<button class="character ${master()?.id===x.id?'active':''}" data-do="switch" data-id="${esc(x.id)}"><span class="avatar">${(i+1).toString().padStart(2,'0')}</span><span class="char-text"><b>${esc(x.name)}</b><small>${esc(x.activation)} / ${Y.isBattle(x.state)?'R'+x.state.round:'探索中'}</small></span></button>`).join('')}<button class="import" data-do="import">＋ キャラシートを読込</button></div></div><div class="sidebar-bottom"><div class="backup-actions"><button data-do="export">バックアップ</button><button data-do="restore-file">復元</button><button data-do="manual">手動作成</button></div><p><span class="local-dot"></span>この端末に自動保存</p><p>キャラのデータはブラウザ内に保存されます。</p><a href="https://wolfuls.github.io/YggRW/index.html" target="_blank" rel="noopener">ユグドラシルRW ルール ↗</a></div></aside><main class="main">${char?sessionHeader(char):`<div class="empty-toolbar"><span>情報拡張装置【ウールヴハム】</span><button class="small" data-do="options">⚙ オプション</button></div>`}${storageError?`<div class="error">${storageError}<button data-do="export-raw">元データを書出</button></div>`:''}${char?board(char):welcome()}</main></div>`;
 uiDocument.body.classList.toggle('companion-mode',compactDesktop);uiDocument.body.classList.toggle('firefox-mode',firefoxMode);if(char&&['draft','compare'].includes(tab))calculate();
@@ -318,7 +318,7 @@ function draftView(provisional=false){
 function declarationView(){return '<div class="declaration-comparison">'+progressControls()+draftView()+compareView()+'</div>';}
 
 function comparison(){return Y.comparisonContext(Y.checkRows(c().state,Y.resolveDeclarationRows(c(),draft)),compareOpts.selection||'auto');}
-function compareView(){if(!Y.isBattle(c().state))return explorationView();const char=c(),o=char.state.opponent,cmp=comparison(),check=Y.opponentCheck(o,cmp.enemyKey);return `<div class="panel compact-compare"><div class="panel-head"><h2>勝率</h2><button class="small ghost" data-do="opponent-from-character">保存キャラから反映</button></div><div class="compare-choices">${select('compare-selection','比較する判定',compareOpts.selection||'auto',[['auto','宣言から自動選択'],['melee','格闘：命中 対 回避'],['weapon','武器：命中 対 回避'],['power','能力：命中 対 回避'],['mental','精神攻撃：SS 対 SS'],['dodge','通常回避：回避 対 命中'],['sense','精神回避：SS 対 SS']])}<span class="usage-note">${cmp.ready?(cmp.inferred?'自動：':'')+'自分の'+Y.labels[cmp.ownKey]+' 対 相手の'+Y.labels[cmp.enemyKey]:'攻撃・回避を宣言すると自動選択します'}</span></div>${roomTools?'<div id="lyc-opponent-picker"><button type="button" data-lyc-opponent="scan">リコリスの相手コマを選ぶ</button></div>':''}<div class="compare-main-fields">${input('enemy-name','相手',o.name,'text')}${input('enemy-fixed','相手'+Y.labels[cmp.enemyKey],check.fixed??'')}${input('enemy-dice','相手'+Y.labels[cmp.enemyKey]+' D6',check.dice??'','number','min="0" max="20"')}${input(cmp.mental?'enemy-resist':'enemy-defense',cmp.mental?'抵抗力':'防御力',cmp.mental?o.resist:o.defense)}</div><div class="compare-switches"><label class="checkbox"><input type="checkbox" name="compare-includeDraft" ${compareOpts.includeDraft?'checked':''}>宣言の補正を反映</label><label class="checkbox"><input type="checkbox" name="compare-ignoreArmor" ${compareOpts.ignoreArmor?'checked':''}>装甲無視</label></div><p class="usage-note" id="effective-own"></p><div id="comparison-results"></div><details class="compare-extra"><summary>追加補正・相手の活性</summary><div class="form-grid two">${input('compare-ownFixed','自分の判定：追加固定値',compareOpts.ownFixed||0)}${input('compare-ownDice','自分の判定：追加D6',compareOpts.ownDice||0)}${input('enemy-hp','相手HP',o.hp)}${input(cmp.mental?'enemy-defense':'enemy-resist',cmp.mental?'相手の防御力':'相手の抵抗力',cmp.mental?o.defense:o.resist)}${select('enemy-activation','相手の活性',o.activation||'－',['－','覚醒型','増強型','反応型','感覚型','回復型'])}${input('enemy-rage','相手暴走率',o.rage||0,'number','min="0"')}</div><p class="usage-note">相手の判定値はBP・活性込み。増強型の被ダメージ軽減は活性と暴走率から別計算し、装甲無視でも適用します。</p></details><details class="about"><summary>計算条件と詳細</summary><div class="form-grid" style="margin:15px 0">${select('compare-mode','判定ダイス',compareOpts.mode,[['cf','クリティカル・ファンブルあり'],['normal','通常のD6（特殊処理なし）']])}${select('compare-tie','同値の場合',compareOpts.tie,[['reroll','同値ロール（勝率50%）'],['attacker','攻撃側優先'],['defender','防御側優先']])}${select('compare-minimum','装甲適用後の下限',compareOpts.minimum,[[0,'0ダメージ'],[1,'1ダメージ']])}</div><p>最初の6は連続する限り追加、最初の1は1D6減算。最終達成値の下限は1です。ダメージは通常D6で、倍差命中とスマッシュクリティカルを含みます。勝率・期待値は分布計算で求めています（極小の無限尾部のみ打切り）。</p><p>1回の対抗判定・単体への1ヒットが対象です。戦闘全体の勝利確率、幸運系・特殊な出目操作、多段攻撃、トラップ等の独自処理は含みません。増強型はダメージ判定を軽減（下限1）、その後に装甲を適用します。装甲適用後の下限は卓に合わせて変更できます。</p></details></div>`;}
+function compareView(){if(!Y.isBattle(c().state))return explorationView();const char=c(),o=char.state.opponent,cmp=comparison(),check=Y.opponentCheck(o,cmp.enemyKey);return `<div class="panel compact-compare"><div class="panel-head"><h2>勝率</h2><button class="small ghost" data-do="opponent-from-character">保存キャラから反映</button></div><div class="compare-choices">${select('compare-selection','比較する判定',compareOpts.selection||'auto',[['auto','宣言から自動選択'],['melee','格闘：命中 対 回避'],['weapon','武器：命中 対 回避'],['power','能力：命中 対 回避'],['mental','精神攻撃：SS 対 SS'],['dodge','通常回避：回避 対 命中'],['sense','精神回避：SS 対 SS']])}<span class="usage-note">${cmp.ready?(cmp.inferred?'自動：':'')+'自分の'+Y.labels[cmp.ownKey]+' 対 相手の'+Y.labels[cmp.enemyKey]:'攻撃・回避を宣言すると自動選択します'}</span></div>${roomTools?'<div id="lyc-opponent-picker"><button type="button" data-lyc-opponent="scan">卓の相手コマを選ぶ</button></div>':''}<div class="compare-main-fields">${input('enemy-name','相手',o.name,'text')}${input('enemy-fixed','相手'+Y.labels[cmp.enemyKey],check.fixed??'')}${input('enemy-dice','相手'+Y.labels[cmp.enemyKey]+' D6',check.dice??'','number','min="0" max="20"')}${input(cmp.mental?'enemy-resist':'enemy-defense',cmp.mental?'抵抗力':'防御力',cmp.mental?o.resist:o.defense)}</div><div class="compare-switches"><label class="checkbox"><input type="checkbox" name="compare-includeDraft" ${compareOpts.includeDraft?'checked':''}>宣言の補正を反映</label><label class="checkbox"><input type="checkbox" name="compare-ignoreArmor" ${compareOpts.ignoreArmor?'checked':''}>装甲無視</label></div><p class="usage-note" id="effective-own"></p><div id="comparison-results"></div><details class="compare-extra"><summary>追加補正・相手の活性</summary><div class="form-grid two">${input('compare-ownFixed','自分の判定：追加固定値',compareOpts.ownFixed||0)}${input('compare-ownDice','自分の判定：追加D6',compareOpts.ownDice||0)}${input('enemy-hp','相手HP',o.hp)}${input(cmp.mental?'enemy-defense':'enemy-resist',cmp.mental?'相手の防御力':'相手の抵抗力',cmp.mental?o.defense:o.resist)}${select('enemy-activation','相手の活性',o.activation||'－',['－','覚醒型','増強型','反応型','感覚型','回復型'])}${input('enemy-rage','相手暴走率',o.rage||0,'number','min="0"')}</div><p class="usage-note">相手の判定値はBP・活性込み。増強型の被ダメージ軽減は活性と暴走率から別計算し、装甲無視でも適用します。</p></details><details class="about"><summary>計算条件と詳細</summary><div class="form-grid" style="margin:15px 0">${select('compare-mode','判定ダイス',compareOpts.mode,[['cf','クリティカル・ファンブルあり'],['normal','通常のD6（特殊処理なし）']])}${select('compare-tie','同値の場合',compareOpts.tie,[['reroll','同値ロール（勝率50%）'],['attacker','攻撃側優先'],['defender','防御側優先']])}${select('compare-minimum','装甲適用後の下限',compareOpts.minimum,[[0,'0ダメージ'],[1,'1ダメージ']])}</div><p>最初の6は連続する限り追加、最初の1は1D6減算。最終達成値の下限は1です。ダメージは通常D6で、倍差命中とスマッシュクリティカルを含みます。勝率・期待値は分布計算で求めています（極小の無限尾部のみ打切り）。</p><p>1回の対抗判定・単体への1ヒットが対象です。戦闘全体の勝利確率、幸運系・特殊な出目操作、多段攻撃、トラップ等の独自処理は含みません。増強型はダメージ判定を軽減（下限1）、その後に装甲を適用します。装甲適用後の下限は卓に合わせて変更できます。</p></details></div>`;}
 function calculate(){if(!Y.isBattle(c().state)){calculateExploration();return;}try{const char=c(),cmp=comparison(),rows=Y.checkRows(char.state,compareOpts.includeDraft?draft:[]),own=Y.declaredValue(char,cmp.ownKey,rows,{fixed:compareOpts.ownFixed,dice:compareOpts.ownDice}),atk=cmp.attack?Y.declaredValue(char,cmp.attack,rows):{fixed:0,dice:0},o=char.state.opponent,check=Y.opponentCheck(o,cmp.enemyKey),half=rows.some(r=>['mercy','squeeze'].includes(r.action.id));
  $('#effective-own').textContent='';
  if(!cmp.ready){$('#comparison-results').innerHTML='<p class="usage-note">攻撃・回避を宣言するか、比較する判定を選んでください。</p>';return;}
@@ -335,7 +335,7 @@ function calculate(){if(!Y.isBattle(c().state)){calculateExploration();return;}t
  }catch(e){$('#comparison-results').innerHTML=`<div class="error">${esc(e.message)}</div>`;}}
 function buffView(){const char=c();return `<div class="panel"><div class="panel-head"><div><h2>盤面のバフ・デバフ</h2><p class="subtle">名前、対象、補正値を登録。チェックを外すと一時的に無効になります。</p></div><button class="primary" data-do="add-buff">＋ 補正を追加</button></div>${char.state.buffs.length?char.state.buffs.map(b=>`<div class="buff-row ${b.active===false?'inactive':''}"><input type="checkbox" data-buff-toggle="${esc(b.id)}" ${b.active!==false?'checked':''} aria-label="${esc(b.name)}の有効切替"><div><b>${esc(b.name)}</b><small>${({self:'自分',enemy:'相手',both:'両者'})[b.target]} / ${(b.effects||[b]).length}項目${b.endRound?' / R'+b.endRound+'まで':''}</small></div><div class="buff-mod">${buffEffectsLabel(b)}</div><button class="small" data-do="edit-buff" data-id="${esc(b.id)}">編集</button></div>`).join(''):'<div class="empty">盤面の補正はまだありません。<br>味方からの支援や、相手のデバフを追加できます。</div>'}<p class="usage-note">同じステータスへの固定値・ダイス補正は加算、倍率は乗算して最後に切り捨てます。上書きルールで重ならない効果は、片方を無効にしてください。</p></div>`;}
 function historyView(){const char=c();return `<div class="panel-head"><div><h2>行動履歴</h2><p class="subtle">巻き戻しもひとつの履歴として残ります。元の記録は消えません。</p></div><div class="row"><button class="small" data-do="export-history">CSV書出</button><button class="small" data-do="rollback" data-id="initial">読込時へ戻る</button></div></div>${[...char.history].reverse().map(e=>`<article class="history-entry"><header><div><div class="history-meta">${e.phase==='EX'?'探索中':'ROUND '+e.round+' / '+(Y.phases[e.phase]||e.phase)}　${new Date(e.time).toLocaleString('ja-JP')}</div><h3>${esc(e.title)}</h3></div><button class="small" data-do="rollback" data-id="${esc(e.id)}">この時点へ戻る</button></header><div class="history-chips">${['hp','pp','rage','factor','spent'].map(k=>`<span>${Y.labels[k]} ${k==='hp'?(e.detail?.actorHP?.before??e.before.hp):e.before[k]} → <b>${k==='hp'?(e.detail?.actorHP?.after??e.after.hp):e.after[k]}</b></span>`).join('')}</div>${e.detail?.rows?.some(r=>r.action.ppMode==='creation')?`<p class="usage-note">${e.detail.rows.filter(r=>r.action.ppMode==='creation').map(r=>esc(r.action.name)+'：創造 '+r.creationPP+'PP ＋ 固定追加 '+r.action.pp+'PP ＝ '+r.declaredPP+'PP').join('<br>')}</p>`:''}${e.detail?.spent!==undefined?`<p class="usage-note">${e.detail.payment?'AAで反映予定 ／ ':''}消費PP ${e.detail.pp} / 総消費加算 ${e.detail.spent} / 獲得因子 +${(e.detail.gained||0)+(e.detail.bonusFactor||0)} Rd${e.detail.bonusFactor?'（倍差因子 +1 Rd）':''}${e.detail.desperate?' / 死力 Lv'+e.detail.desperate:''}</p>`:''}${e.type==='damage'?`<p class="usage-note">判定 ${e.detail.raw} ／ 増強軽減 ${e.detail.reduction} ／ 装甲 ${e.detail.armor} → 被ダメージ ${e.detail.damage}</p>`:''}${e.detail?.note?`<p class="usage-note">${esc(e.detail.note)}</p>`:''}<details><summary>補正・相手を含む状態を見る</summary><pre>${esc(JSON.stringify(e.after,null,2))}</pre></details></article>`).join('')||'<div class="panel empty">登録した行動がここに並びます。</div>'}`;}
-function characterView(){const char=c();if(char.creature)return creatureView(char);return `<div class="panel"><div class="panel-head"><div><h2>キャラクター設定</h2><p class="subtle">読込元：${esc(char.source)}${char.importedAt?' / '+new Date(char.importedAt).toLocaleDateString('ja-JP'):''}</p></div><div class="row wrap">${roomTools?'<button class="primary" data-do="create-token">リコリスの盤面へ追加</button>':''}<button class="${roomTools?'small':'primary'}" data-do="export-token">コマZIPを書き出す</button><button data-do="edit-character">基礎ステータスを編集</button></div></div>${roomTools?'<p id="token-result" class="usage-note" role="status" aria-live="polite">選択中のリコリスへ、現在のキャラを新しいコマとして追加します。</p>':''}<label>情報（リコリスの自由記入欄）<textarea id="campaign-info">${esc(char.state.info||'')}</textarea></label><div class="stats-grid">${['hit','dodge','ss','melee','weapon','power','defense','resist','initiative','precision','spec'].map(k=>{const v=Y.effective(char,k);return `<div class="stat">${Y.labels[k]}<strong>${['melee','weapon','power'].includes(k)?v.dice+'D6 + '+v.fixed:['hit','dodge','ss'].includes(k)?v.fixed+' + '+v.dice+'D6':v.fixed}</strong></div>`}).join('')}</div><p class="usage-note">上記はBP・活性・盤面の補正を反映した値です。SSの補正は命中・回避判定用です。増強型の被ダメージ軽減：${Y.damageReduction(char)}点（装甲無視にも適用）。</p><div class="notice"><b>Better Parameter ${Y.bpConfig(char.state).enabled?'ON':'OFF'}</b><p class="usage-note">${bpSummary(char)}</p></div><hr class="section-divider"><div class="panel-head"><h3>応用技・カスタム行動</h3><button class="small" data-do="custom-action">＋ 登録</button></div>${char.actions.filter(a=>!a.owned).map(a=>`<div class="buff-row"><span class="tag">技</span><div><b>${esc(a.name)}</b><small>${esc(a.note)}</small></div><div class="buff-mod">${Y.costLabel(a)}${a.spec?' / '+a.spec+' spec':''}</div><button class="small" data-do="edit-action" data-id="${esc(a.id)}">編集</button></div>`).join('')||'<p class="subtle">応用技が未登録です。Excelから読み込むか、手動で登録できます。</p>'}<hr class="section-divider">${inventorySection()}<hr class="section-divider">${creatureSettings(char)}<hr class="section-divider"><div class="row wrap"><button data-do="import">別のキャラシートを読込</button><button data-do="export">全データをバックアップ</button><button data-do="restore-file">バックアップを復元</button><button class="danger" data-do="delete-character">このキャラを削除</button></div></div>`;}
+function characterView(){const char=c();if(char.creature)return creatureView(char);return `<div class="panel"><div class="panel-head"><div><h2>キャラクター設定</h2><p class="subtle">読込元：${esc(char.source)}${char.importedAt?' / '+new Date(char.importedAt).toLocaleDateString('ja-JP'):''}</p></div><div class="row wrap">${roomTools?'<button class="primary" data-do="create-token">卓の盤面へ追加</button>':''}<button class="${roomTools?'small':'primary'}" data-do="export-token">コマZIPを書き出す</button><button data-do="edit-character">基礎ステータスを編集</button></div></div>${roomTools?'<p id="token-result" class="usage-note" role="status" aria-live="polite">選択中の卓へ、現在のキャラを新しいコマとして追加します。</p>':''}<label>情報（卓の自由記入欄）<textarea id="campaign-info">${esc(char.state.info||'')}</textarea></label><div class="stats-grid">${['hit','dodge','ss','melee','weapon','power','defense','resist','initiative','precision','spec'].map(k=>{const v=Y.effective(char,k);return `<div class="stat">${Y.labels[k]}<strong>${['melee','weapon','power'].includes(k)?v.dice+'D6 + '+v.fixed:['hit','dodge','ss'].includes(k)?v.fixed+' + '+v.dice+'D6':v.fixed}</strong></div>`}).join('')}</div><p class="usage-note">上記はBP・活性・盤面の補正を反映した値です。SSの補正は命中・回避判定用です。増強型の被ダメージ軽減：${Y.damageReduction(char)}点（装甲無視にも適用）。</p><div class="notice"><b>Better Parameter ${Y.bpConfig(char.state).enabled?'ON':'OFF'}</b><p class="usage-note">${bpSummary(char)}</p></div><hr class="section-divider"><div class="panel-head"><h3>応用技・カスタム行動</h3><button class="small" data-do="custom-action">＋ 登録</button></div>${char.actions.filter(a=>!a.owned).map(a=>`<div class="buff-row"><span class="tag">技</span><div><b>${esc(a.name)}</b><small>${esc(a.note)}</small></div><div class="buff-mod">${Y.costLabel(a)}${a.spec?' / '+a.spec+' spec':''}</div><button class="small" data-do="edit-action" data-id="${esc(a.id)}">編集</button></div>`).join('')||'<p class="subtle">応用技が未登録です。Excelから読み込むか、手動で登録できます。</p>'}<hr class="section-divider">${inventorySection()}<hr class="section-divider">${creatureSettings(char)}<hr class="section-divider"><div class="row wrap"><button data-do="import">別のキャラシートを読込</button><button data-do="export">全データをバックアップ</button><button data-do="restore-file">バックアップを復元</button><button class="danger" data-do="delete-character">このキャラを削除</button></div></div>`;}
 function importDialog(){modal('キャラシートを読み込む',`<p class="subtle" style="margin-bottom:18px">Excelのステータス・応用技・所持品・クリーチャーをまとめて取り込み、キャラクターとして保存します。</p>${select('import-mode','開始する状態',importMode,[['progress','進行表の現在値を引き継ぐ'],['base','キャラシートの基礎値から開始']])}<p class="usage-note">対応形式：RW v0.3-pre7、pre6.3と同じセル配置。数式はExcelの保存済み計算結果を使います。取り込み前にExcelで再計算して保存してください。</p><div class="form-actions"><button data-do="manual">手動で作成</button><button class="primary" data-do="choose-xlsx">.xlsx ファイルを選ぶ</button></div>`);}
 function importSummary(char){
  const groups=['応用技',...Y.ownedGroups];
@@ -378,7 +378,7 @@ function creatureSettings(char){
 function creatureView(char){
  const {creature,state}=char;
  return `<div class="panel"><div class="panel-head"><div><h2>${esc(char.name)}</h2><p class="usage-note">マスター ${esc(creature.masterName)} ／ ${esc(creature.type)} ／ 創造 ${creature.creationPP}PP</p></div>
- <div class="row wrap">${state.creatureBlocked==='ended'?'':`${roomTools?'<button class="primary" data-do="create-token">リコリスの盤面へ追加</button>':''}
+ <div class="row wrap">${state.creatureBlocked==='ended'?'':`${roomTools?'<button class="primary" data-do="create-token">卓の盤面へ追加</button>':''}
  <button data-do="export-token">コマZIPを書き出す</button><button data-do="creature-dismiss">創造を終了</button>`}</div></div>
  ${roomTools?'<p id="token-result" class="usage-note" role="status"></p>':''}
  ${state.creatureBlocked==='pressure'?'<p class="warning">圧迫スペックを確保できるまでIN・手番に参加できません。</p>':''}
@@ -389,7 +389,7 @@ function creatureView(char){
   return `<div class="stat">${Y.labels[key]}<strong>${formula}</strong></div>`;
  }).join('')}</div>
  ${creature.skills.length?`<p class="usage-note">探索技能　${creature.skills.map(esc).join('、')}</p>`:''}
- <label>情報（リコリスの自由記入欄）<textarea id="campaign-info">${esc(state.info||'')}</textarea></label>
+ <label>情報（卓の自由記入欄）<textarea id="campaign-info">${esc(state.info||'')}</textarea></label>
  ${char.actions.map(a=>`<div class="buff-row"><span class="tag">技</span><div><b>${esc(a.name)}</b><small>${esc(a.note)}</small></div><div class="buff-mod">${Y.costLabel(a)} / ${a.spec} SP</div></div>`).join('')}
  </div>`;
 }
@@ -419,7 +419,7 @@ const releaseKeys=()=>[...Y.releaseParameters.map((label,i)=>['param:'+i,label])
 function releaseRoomPicker(fixed,dice){
  if(!roomTools)return '';
  return `<div class="release-room-picker" data-lyc-release-picker data-fixed="${fixed}" data-dice="${dice}">
-  <button type="button" class="small" data-lyc-release="scan">リコリスの付与側コマを選ぶ</button>
+  <button type="button" class="small" data-lyc-release="scan">卓の付与側コマを選ぶ</button>
   <div data-lyc-release-choices hidden></div>
   <p class="usage-note" data-lyc-release-status role="status" hidden></p>
  </div>`;
@@ -557,11 +557,73 @@ async function copyText(text,success='コピーしました'){
  try{await doc.defaultView.navigator.clipboard.writeText(text);withSurface(doc,()=>toast(success));}
  catch(e){manual();}
 }
+const browserChoiceKey='ulfhamr-launch-browser';
+function browserSettings(){
+ const saved=dataStore.getItem(browserChoiceKey);
+ const ua=navigator.userAgent;
+ const detected=/Firefox\//.test(ua)?'firefox':/Edg\//.test(ua)?'edge':/OPR\//.test(ua)?'opera':navigator.brave?'brave':'chrome';
+ const id=Object.hasOwn(UlfRooms.browsers,saved)?saved:desktopRoom?'firefox':detected;
+ const choices=Object.entries(UlfRooms.browsers).map(([value,name])=>`<option value="${value}" ${id===value?'selected':''}>${name}</option>`).join('');
+ return `<div class="option-section" id="browser-options"><h3>ブラウザ拡張</h3><div class="row wrap"><label>${roomTools?'次回の起動ブラウザ':'導入するブラウザ'}<select id="launch-browser">${choices}</select></label>${roomTools?'<button type="button" data-do="save-launch-browser">起動先に設定</button>':''}</div><p class="usage-note" data-browser-help></p><div class="row wrap"><a data-browser-setup target="_blank" rel="noopener">共通導入EXE（Windows）</a><a data-browser-package target="_blank" rel="noopener">手動導入用ZIP</a></div><p class="usage-note" data-browser-status role="status"></p></div>`;
+}
+function showBrowserHelp(box){
+ const id=box.querySelector('select').value,base=roomTools?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/';
+ box.querySelector('[data-browser-setup]').href=base+'Ulfhamr-Browser-Setup-v1.0.39.exe';
+ box.querySelector('[data-browser-package]').href=base+(id==='firefox'?'Ulfhamr-Firefox-v1.0.39-test.zip':'Ulfhamr-Chromium-v1.0.39.zip');
+ box.querySelector('[data-browser-help]').textContent=id==='firefox'?'導入EXEが卓専用のFirefoxを起動し、拡張を一時読み込みします。':`${UlfRooms.browsers[id]}では初回のみ ${id}://extensions/ のデベロッパーモードで、展開したChromium用のフォルダを読み込んでください。`;
+}
+function initBrowserSettings(){
+ const box=$('#browser-options'),select=box.querySelector('select');
+ let edited=false;showBrowserHelp(box);
+ select.onchange=()=>{edited=true;showBrowserHelp(box);box.querySelector('[data-browser-status]').textContent='';if(!roomTools)dataStore.setItem(browserChoiceKey,select.value);};
+ if(!window.UlfHost?.launcher)return;
+ window.UlfHost.launcher('get').then(reply=>{
+  if(box.isConnected&&!edited&&Object.hasOwn(UlfRooms.browsers,reply?.browserId)){select.value=reply.browserId;showBrowserHelp(box);}
+ }).catch(()=>{});
+}
+async function saveLaunchBrowser(){
+ const box=$('#browser-options'),select=box.querySelector('select'),id=select.value,out=box.querySelector('[data-browser-status]');
+ if(!Object.hasOwn(UlfRooms.browsers,id))return;
+ const button=box.querySelector('button');button.disabled=true;
+ try{
+  const reply=await window.UlfHost.launcher('set',id);
+  if(reply?.browserId!==id)throw Error(reply?.error||'設定を保存できませんでした。');
+  dataStore.setItem(browserChoiceKey,id);
+  out.textContent='次回、共通導入EXEで「卓を開く」を押すと'+UlfRooms.browsers[id]+'が起動します。';
+ }catch(e){
+  out.textContent='起動先を保存できませんでした。Windowsで共通導入EXEの「配置・更新」を一度実行してください。';
+ }finally{button.disabled=false;}
+}
+function roomChoice(){
+ const active=UlfRooms.get(window.UlfHost?.roomId?.()||localStorage.getItem(UlfRooms.key));
+ const choices=Object.values(UlfRooms.sites).map(site=>`<option value="${site.id}" ${site.id===active.id?'selected':''}>ユドナリウム${site.name}</option>`).join('');
+ const help=firefoxMode?'次回、導入用EXEからも選んだ卓が開きます。':desktopRoom?'拡張を読み込んだブラウザの卓と接続します。':'選んだ卓をブラウザで開きます。コマはキャラクター設定からZIPで書き出せます。';
+ return `<div class="option-section"><h3>卓との連携</h3><div class="row wrap"><label>連携する卓<select id="room-choice">${choices}</select></label><button type="button" data-do="switch-room">この卓を使う</button></div><p class="usage-note">${help}</p></div>`;
+}
+async function switchRoom(){
+ const id=$('#room-choice')?.value,site=UlfRooms.sites[id];
+ if(!site)return;
+ try{
+  if(firefoxMode){
+   if(!await window.UlfStorage.flush())throw Error('保存に失敗しました。キャラをバックアップしてから切り替えてください。');
+   await window.UlfHost.chooseRoom(id);
+  }else{
+   localStorage.setItem(UlfRooms.key,id);
+   if(desktopRoom){
+    if(!window.UlfDesktopRoom)throw Error('卓との連携を準備しています。');
+    $('#modal').close();window.UlfDesktopRoom.chooseRoom(id);return;
+   }
+   window.open(site.url+'/', '_blank','noopener');
+  }
+  $('#modal').close();toast('連携する卓を'+site.name+'に設定しました。');
+ }catch(error){toast(error.message);}
+}
 function optionsDialog(){
  const link=compactDesktop?new URL(WINDOWS_DOWNLOAD,'https://wolfuls.github.io/Other/Ulfhamr/').href:WINDOWS_DOWNLOAD;
  const groups=[['画面',Theme.fields.slice(0,6)],['ボタン・強調',Theme.fields.slice(6,10)],['サイドバー・しおり',Theme.fields.slice(10,12)],['警告・エラー',Theme.fields.slice(12)]];
  const fields=groups.map(([group,items])=>`<div class="theme-color-group"><h4>${group}</h4><div class="theme-color-grid">${items.map(([key,label])=>`<div class="theme-color-entry"><span>${label}</span><div class="theme-color-controls"><input type="color" data-theme-color="${key}" value="${themeState.colors[key]}" aria-label="${label}の色"><input type="text" data-theme-color="${key}" value="${themeState.colors[key]}" maxlength="7" spellcheck="false" aria-label="${label}の色コード"></div></div>`).join('')}</div></div>`).join('');
- modal('オプション',`<p class="usage-note"><a href="${firefoxMode||compactDesktop?'https://wolfuls.github.io/Other/Ulfhamr/':'index.html'}" target="_blank" rel="noopener">配布ページ・取扱説明書 ↗</a></p><div class="option-section"><h3>カラーテーマ</h3><p class="subtle">テンプレートを選ぶと全ての色がその初期値になります。色は個別にも調整でき、自動で保存されます。</p><div class="theme-options" role="group" aria-label="テーマのテンプレート">${[['light','ライトモード'],['dark','ダークモード']].map(([value,label])=>`<button type="button" class="theme-choice ${colorTheme===value?'active':''}" data-do="set-theme" data-theme="${value}" aria-pressed="${colorTheme===value}"><span class="theme-swatch ${value}" aria-hidden="true"><i></i><i></i><i></i></span><span><b>${label}</b><small>テンプレートを適用</small></span></button>`).join('')}</div><p class="theme-summary" data-theme-summary>${colorTheme==='dark'?'ダーク':'ライト'}をベース${Theme.customized(themeState)?'（色を調整済み）':''}</p><p class="usage-note">色見本をクリックするか、#RRGGBB 形式の色コードを入力してください。</p>${fields}</div>${desktopRoom?'<div class="option-section"><button type="button" data-do="desktop-room">Firefoxの卓と連携</button></div>':''}<div class="option-section"><h3>データ管理</h3><div class="row wrap"><button data-do="export">バックアップ</button><button data-do="restore-file">復元</button><button data-do="manual">手動作成</button></div></div>${firefoxMode?'':`<div class="option-section web-download"><h3>Windows版</h3><p class="subtle">64bit版のZIPをダウンロードして展開し、Ulfhamr.exe を起動します。</p><a class="download-option" href="${link}" ${compactDesktop?'target="_blank" rel="noopener"':`download="${WINDOWS_FILE}"`}>Windows版をダウンロード ↓</a><p class="usage-note">HTML版とWindows版の保存データは別々です。バックアップから移せます。</p></div>`}<div class="form-actions"><button class="primary" data-do="close">閉じる</button></div>`);
+ modal('オプション',`<p class="usage-note"><a href="${firefoxMode||compactDesktop?'https://wolfuls.github.io/Other/Ulfhamr/':'index.html'}" target="_blank" rel="noopener">配布ページ・取扱説明書 ↗</a></p>${roomChoice()}${browserSettings()}<div class="option-section"><h3>カラーテーマ</h3><p class="subtle">テンプレートを選ぶと全ての色がその初期値になります。色は個別にも調整でき、自動で保存されます。</p><div class="theme-options" role="group" aria-label="テーマのテンプレート">${[['light','ライトモード'],['dark','ダークモード']].map(([value,label])=>`<button type="button" class="theme-choice ${colorTheme===value?'active':''}" data-do="set-theme" data-theme="${value}" aria-pressed="${colorTheme===value}"><span class="theme-swatch ${value}" aria-hidden="true"><i></i><i></i><i></i></span><span><b>${label}</b><small>テンプレートを適用</small></span></button>`).join('')}</div><p class="theme-summary" data-theme-summary>${colorTheme==='dark'?'ダーク':'ライト'}をベース${Theme.customized(themeState)?'（色を調整済み）':''}</p><p class="usage-note">色見本をクリックするか、#RRGGBB 形式の色コードを入力してください。</p>${fields}</div>${desktopRoom?'<div class="option-section"><button type="button" data-do="desktop-room">ブラウザの卓と連携</button></div>':''}<div class="option-section"><h3>データ管理</h3><div class="row wrap"><button data-do="export">バックアップ</button><button data-do="restore-file">復元</button><button data-do="manual">手動作成</button></div></div>${firefoxMode?'':`<div class="option-section web-download"><h3>Windows版</h3><p class="subtle">64bit版のZIPをダウンロードして展開し、Ulfhamr.exe を起動します。</p><a class="download-option" href="${link}" ${compactDesktop?'target="_blank" rel="noopener"':`download="${WINDOWS_FILE}"`}>Windows版をダウンロード ↓</a><p class="usage-note">HTML版とWindows版の保存データは別々です。バックアップから移せます。</p></div>`}<div class="form-actions"><button class="primary" data-do="close">閉じる</button></div>`);
+ initBrowserSettings();
 }
 function inventorySection(){return `<p class="usage-note">キャラシートの初回読み込みで所持品も取り込みます。追加・変更時のみ再読込してください。</p><div class="panel-head"><h3>所持する特殊武装・SPE・カルマ・消費アイテム</h3><div class="row wrap"><button data-do="inventory-import">所持品を再読込</button><button data-do="inventory-add">＋ 登録</button></div></div>${c().actions.filter(a=>a.owned).map(a=>`<div class="buff-row"><span class="tag">${esc(a.group)}</span><div><b>${esc(a.name)}</b><small>${esc(Y.ownedCountLabel(c(),a))}${a.consumable?'（各1回）':''}${a.needsReview?'・要確認':''}</small></div><button class="small" data-do="inventory-edit" data-id="${a.id}">編集</button></div>`).join('')||'<p class="subtle">キャラシートから読み込むか、所持しているものを登録してください。</p>'}`;}
 function inventoryDialog(a){
@@ -655,7 +717,7 @@ const handlers={
   'copy-draft':()=>copyText(Y.declarationCopy(c(),Y.resolveDeclarationRows(c(),draftEntries().map(({r})=>r)),desperate,note),'今回の宣言をコピーしました'),
   'copy-draft-action':el=>copyText(Y.declarationCopy(c(),Y.resolveDeclarationRows(c(),[draft[Number(el.dataset.index)]])),'行動をコピーしました'),
   'copy-initiative-pass':()=>copyText(Y.declarationCopy(c(),[]),'イニシアティブ宣言をコピーしました'),
-  options:optionsDialog,
+  options:optionsDialog,'switch-room':switchRoom,'save-launch-browser':saveLaunchBrowser,
   'set-theme':el=>setTheme(el.dataset.theme),
  'inventory-add':()=>inventoryDialog(),
  'inventory-edit':el=>inventoryDialog(c().actions.find(a=>a.id===el.dataset.id)),
@@ -911,7 +973,7 @@ function bindImport(doc){doc.querySelector('#xlsx-file').addEventListener('chang
 bindImport(document);
 $('#json-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>30*1024*1024)throw Error('30MB以下のバックアップを選んでください');const imported=Y.validateDatabase(JSON.parse(await file.text()));for(const char of imported.characters){char.id=Y.id();char.name+='（復元）';db.characters.push(char);}db.activeId=db.characters.at(-1)?.id;db.activeCreatureId=null;draft=[];desperate=0;note='';if(storageError)throw Error('元データ保護のため保存を停止しています。元データを書き出し、別ブラウザでこのバックアップを復元してください。');save();$('#modal').close();render();toast(imported.characters.length+'件を追加しました。既存データは保持しています。');}catch(err){toast('復元できませんでした：'+err.message);}finally{e.target.value='';}});
 if(firefoxMode)window.addEventListener('ulfhamr-storage-error',e=>{storageError=e.detail;render();toast(storageError);});
-if(!firefoxMode)window.addEventListener('storage',e=>{if(e.key!==KEY||e.storageArea&&e.storageArea!==localStorage)return;try{const incoming=JSON.stringify(Y.validateDatabase(JSON.parse(e.newValue)));if(incoming===JSON.stringify(db)){savedSnapshot=incoming;return;}if(!storageError&&!draft.length&&!note&&JSON.stringify(db)===savedSnapshot&&!document.getElementById('modal').open){db=JSON.parse(incoming);savedSnapshot=incoming;render();toast('別の画面の最新データを反映しました。');return;}storageError='別の画面でデータが更新されました。未登録の宣言をコピーし、必要ならバックアップを書き出してから再読み込みしてください。上書き防止のため保存を停止しています。';render();toast(storageError);}catch{storageError='別の画面で保存データが削除または変更されました。バックアップを書き出してから再読み込みしてください。';render();}});
+window.addEventListener(firefoxMode?'ulfhamr-shared-data':'storage',event=>{const e=firefoxMode?event.detail:event;if(e.key!==KEY||e.storageArea&&e.storageArea!==localStorage)return;try{const incoming=JSON.stringify(Y.validateDatabase(JSON.parse(e.newValue)));if(incoming===JSON.stringify(db)){savedSnapshot=incoming;return;}if(!storageError&&!draft.length&&!note&&JSON.stringify(db)===savedSnapshot&&!document.getElementById('modal').open){db=JSON.parse(incoming);savedSnapshot=incoming;render();toast('別の画面の最新データを反映しました。');return;}storageError='別の画面でデータが更新されました。未登録の宣言をコピーし、必要ならバックアップを書き出してから再読み込みしてください。上書き防止のため保存を停止しています。';render();toast(storageError);}catch{storageError='別の画面で保存データが削除または変更されました。バックアップを書き出してから再読み込みしてください。';render();}});
 function notifyLycoris(event,char=c()){
  if(!roomTools||!event||desktopRoom&&!window.UlfHost?.connected())return;
  const owner=char?.master||char;
@@ -955,7 +1017,7 @@ window.UlfhamrLycoris={
   if(!['－','覚醒型','増強型','反応型','感覚型','回復型'].includes(values.activation))throw Error('活性タイプを確認してください。');
   if(values.checks!==undefined&&!Y.validOpponentChecks(values.checks))throw Error('相手の判定値を確認してください。');
   const s=Y.clone(char.state),key=comparison().enemyKey;s.opponent={...values,name:String(values.name),checkKey:key,checks:{...values.checks,[key]:{fixed:values.fixed,dice:values.dice}}};
-  if(!saveRecord(actor=>Y.record(actor,'リコリスの比較対象：'+s.opponent.name,s,{source:'lycoris'},'opponent'),char))throw Error('保存に失敗しました。');
+  if(!saveRecord(actor=>Y.record(actor,'卓の比較対象：'+s.opponent.name,s,{source:window.UlfHost?.roomId?.()||'lycoris'},'opponent'),char))throw Error('保存に失敗しました。');
   render();toast('相手の数値を期待値計算に反映しました');
  },
  importValues(id,expected,values){
@@ -970,10 +1032,10 @@ window.UlfhamrLycoris={
    next[key]=value;
   }
   if(!Object.keys(values).length)throw Error('取り込む項目がありません。');
-  if(!saveRecord(actor=>Y.record(actor,'リコリスから状態を反映',next,{source:'lycoris'},'adjust'),char))throw Error('保存に失敗しました。');
-  render();toast('リコリスの状態を履歴に記録しました');
+  if(!saveRecord(actor=>Y.record(actor,'卓から状態を反映',next,{source:window.UlfHost?.roomId?.()||'lycoris'},'adjust'),char))throw Error('保存に失敗しました。');
+  render();toast('卓の状態を履歴に記録しました');
  },
 };
 render();
-if(desktopRoom){const script=document.createElement('script');script.src='desktop-lycoris.js';script.onerror=()=>toast('Windows版のFirefox連携を読み込めませんでした。');document.head.append(script);}
+if(desktopRoom){const script=document.createElement('script');script.src='desktop-lycoris.js';script.onerror=()=>toast('Windows版の卓との連携を読み込めませんでした。');document.head.append(script);}
 })();

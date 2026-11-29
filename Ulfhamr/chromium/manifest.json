@@ -1,0 +1,78 @@
+{
+  "manifest_version": 3,
+  "name": "情報拡張装置【ウールヴハム】",
+  "version": "1.0.39",
+  "description": "ユグドラシルRWのセッションを補助します。",
+  "action": {
+    "default_title": "ウールヴハムを開く",
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "chromium-worker.js"
+  },
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "nativeMessaging",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://udonarium-lycoris.ddns.net/*",
+    "https://axe.xelltis.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://udonarium-lycoris.ddns.net/*",
+        "https://axe.xelltis.com/*"
+      ],
+      "js": [
+        "extension-api.js",
+        "room-sites.js",
+        "panel-stack.js",
+        "lycoris-content.js",
+        "lycoris-token-bridge.js",
+        "lycoris-chat-content.js",
+        "inpage-panel.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://udonarium-lycoris.ddns.net/*",
+        "https://axe.xelltis.com/*"
+      ],
+      "js": [
+        "lycoris-room-message.js",
+        "lycoris-room-token.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ],
+  "homepage_url": "https://wolfuls.github.io/Other/Ulfhamr/",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "index.html",
+        "Ulfhamr.svg"
+      ],
+      "matches": [
+        "https://udonarium-lycoris.ddns.net/*",
+        "https://axe.xelltis.com/*"
+      ]
+    }
+  ],
+  "minimum_chrome_version": "111",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApgHZufNehkvJUY2dItjm9RVyoRaNwDEYVXuqvQAqyv5yVa2bB8IXszS9WJzO6+NwtBmPS1waLedEYyYkYlMXKK1mZbM9BfSK0hRoOrCdOSoXPCZwYof6td5TpiVVUsqqEaSVBp82O4kxSrlBYO5NLdqkFCKl9j591xk0SRgOr+cD2KWqhztI71U8FQQ/5HTri2nZmejLSni2TFoCCGEtNuxV1bEC+gJ+55Djtxuu4P+XDKhXbxo6BzJFqTBCjEFE6BSNBb2z2upQ7+2BoFnKWIRlopg6YWD45cxYpptFq7r9Bc83Z8NJzyaGDCsvxcf7ULnwiiDifXJlKzbcLxE78wIDAQAB"
+}
