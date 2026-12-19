@@ -1,20 +1,20 @@
-﻿情報拡張装置【ウールヴハム】 ブラウザ拡張 v1.0.39 テスト版
+﻿情報拡張装置【ウールヴハム】 ブラウザ拡張 v1.0.40 テスト版
 配布ページ・取扱説明書: https://wolfuls.github.io/Other/Ulfhamr/
 
 Windowsでの導入と更新
-5ブラウザ共通の Ulfhamr-Browser-Setup-v1.0.39.exe を開き、起動ブラウザを選んで「配置・更新」を押します。
+5ブラウザ共通の Ulfhamr-Browser-Setup-v1.0.40.exe を開き、起動ブラウザを選んで「配置・更新」を押します。
 Edge・Chrome・Opera・Braveは初回だけブラウザの拡張機能の管理画面でデベロッパーモードを有効にし、Chromium用の配置先フォルダを読み込みます。以後は「卓を開く」で起動します。
 Firefoxは従来の専用プロファイルで起動し、拡張を自動で一時読み込みします。
 拡張の「オプション → ブラウザ拡張 → 次回の起動ブラウザ → 起動先に設定」で、共通導入EXEの起動先を変更できます。
 他のブラウザへキャラを移すときは「データ管理」のバックアップと復元を使います。
 
 ZIPで手動導入する場合
-Edge・Chrome・Opera・Braveは Ulfhamr-Chromium-v1.0.39.zip を固定フォルダに展開し、各ブラウザの拡張機能の管理画面から読み込みます。更新時は同じ場所へ展開し、拡張と卓を再読み込みします。
-Firefoxは Ulfhamr-Firefox-v1.0.39-test.zip を展開し、about:debugging#/runtime/this-firefox で manifest.json を一時読み込みします。手動更新には Update-Firefox.cmd が使えます。
+Edge・Chrome・Opera・Braveは Ulfhamr-Chromium-v1.0.40.zip を固定フォルダに展開し、各ブラウザの拡張機能の管理画面から読み込みます。更新時は同じ場所へ展開し、拡張と卓を再読み込みします。
+Firefoxは Ulfhamr-Firefox-v1.0.40-test.zip を展開し、about:debugging#/runtime/this-firefox で manifest.json を一時読み込みします。手動更新には Update-Firefox.cmd が使えます。
 
 卓との連携
 対応する卓　https://udonarium-lycoris.ddns.net/ ／ https://axe.xelltis.com/
-ページ内のウールヴハムパネルで操作します。
+画面右端のしおりからパネルを開きます。アックスでパネルが後ろに隠れたときは、ブラウザの拡張機能アイコンで手前に戻せます。
 開いたコマとのリソース反映、比較相手の読み込みに対応しています。
 Chromium系の4ブラウザとFirefox 128以降では、盤面へのコマ追加と、宣言登録・被ダメージ・AA精算・巻き戻し時のシステム通知も使えます。通知は部屋の「システム表示先」に届きます。
 通知に失敗しても自動再送はしません。コマの値は常時同期ではなく、反映操作時に更新します。

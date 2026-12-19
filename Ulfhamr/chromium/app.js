@@ -4,7 +4,7 @@ let uiDocument=document;
 const surfaces=new Map([[document,{tab:"actions"}]]), popupTitles={actions:"行動一覧",draft:"宣言・期待値",compare:"期待値",buffs:"盤面の補正",history:"行動履歴",character:"キャラ設定"};
 const Y=Ygg,$=s=>uiDocument.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const firefoxMode=!!document.getElementById('lycoris-integration');
-const WINDOWS_FILE='Ulfhamr-Windows-v1.51.zip',WINDOWS_DOWNLOAD=(firefoxMode?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/')+WINDOWS_FILE;
+const WINDOWS_FILE='Ulfhamr-Windows-v1.52.zip',WINDOWS_DOWNLOAD=(firefoxMode?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/')+WINDOWS_FILE;
 const dataStore=firefoxMode?window.UlfStorage:localStorage;
 const desktopRoom=!!window.chrome?.webview&&location.origin==='https://ygg-round.example';
 const roomTools=firefoxMode||desktopRoom;
@@ -568,8 +568,8 @@ function browserSettings(){
 }
 function showBrowserHelp(box){
  const id=box.querySelector('select').value,base=roomTools?'https://wolfuls.github.io/Other/Ulfhamr/downloads/':'downloads/';
- box.querySelector('[data-browser-setup]').href=base+'Ulfhamr-Browser-Setup-v1.0.39.exe';
- box.querySelector('[data-browser-package]').href=base+(id==='firefox'?'Ulfhamr-Firefox-v1.0.39-test.zip':'Ulfhamr-Chromium-v1.0.39.zip');
+ box.querySelector('[data-browser-setup]').href=base+'Ulfhamr-Browser-Setup-v1.0.40.exe';
+ box.querySelector('[data-browser-package]').href=base+(id==='firefox'?'Ulfhamr-Firefox-v1.0.40-test.zip':'Ulfhamr-Chromium-v1.0.40.zip');
  box.querySelector('[data-browser-help]').textContent=id==='firefox'?'導入EXEが卓専用のFirefoxを起動し、拡張を一時読み込みします。':`${UlfRooms.browsers[id]}では初回のみ ${id}://extensions/ のデベロッパーモードで、展開したChromium用のフォルダを読み込んでください。`;
 }
 function initBrowserSettings(){

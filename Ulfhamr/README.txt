@@ -1,4 +1,4 @@
-﻿情報拡張装置【ウールヴハム】 v1.51
+﻿情報拡張装置【ウールヴハム】 v1.52
 
 配布ページ・取扱説明書
 このフォルダの index.html を開いてください。
@@ -8,7 +8,7 @@
 構成
 index.html / guide.css / guide-assets/    配布ページ・取扱説明書
 app.html / app.js / model.js             ブラウザ版
-firefox/                                Firefox拡張機能 v1.0.39
+firefox/                                Firefox拡張機能 v1.0.40
 chromium/                               Edge・Chrome・Opera・Brave共通拡張
 downloads/                              Windows版ZIP・各拡張機能ZIP・共通導入EXE
 vendor/                                 JSZipとライセンス
@@ -19,22 +19,22 @@ app.html で起動します。同じURL・同じブラウザの保存データ�
 ブラウザ版・Windows版・各ブラウザ拡張間の移行はオプションの「バックアップ」「復元」を使います。
 
 Windows版
-downloads/Ulfhamr-Windows-v1.51.zip を展開し、Ulfhamr.exe を実行します。
+downloads/Ulfhamr-Windows-v1.52.zip を展開し、Ulfhamr.exe を実行します。
 64bit WindowsとWebView2 Runtimeが必要です。更新時は旧アプリを終了してください。
 データの保存先と内部URLは従来のままです。終了前に未登録の宣言を登録してください。
 しおりから各画面を左右に引き出し、上端のボタンで独立ウィンドウにできます。
 
 Firefox版
 Windowsでの導入と更新
-5ブラウザ共通の Ulfhamr-Browser-Setup-v1.0.39.exe を開き、起動ブラウザを選んで「配置・更新」を押します。
+5ブラウザ共通の Ulfhamr-Browser-Setup-v1.0.40.exe を開き、起動ブラウザを選んで「配置・更新」を押します。
 Edge・Chrome・Opera・Braveは初回だけブラウザの拡張機能の管理画面でデベロッパーモードを有効にし、Chromium用の配置先フォルダを読み込みます。以後は「卓を開く」で起動します。
 Firefoxは従来の専用プロファイルで起動し、拡張を自動で一時読み込みします。
 拡張の「オプション → ブラウザ拡張 → 次回の起動ブラウザ → 起動先に設定」で、共通導入EXEの起動先を変更できます。
 他のブラウザへキャラを移すときは「データ管理」のバックアップと復元を使います。
 
 ZIPで手動導入する場合
-Edge・Chrome・Opera・Braveは Ulfhamr-Chromium-v1.0.39.zip を固定フォルダに展開し、各ブラウザの拡張機能の管理画面から読み込みます。更新時は同じ場所へ展開し、拡張と卓を再読み込みします。
-Firefoxは Ulfhamr-Firefox-v1.0.39-test.zip を展開し、about:debugging#/runtime/this-firefox で manifest.json を一時読み込みします。手動更新には Update-Firefox.cmd が使えます。
+Edge・Chrome・Opera・Braveは Ulfhamr-Chromium-v1.0.40.zip を固定フォルダに展開し、各ブラウザの拡張機能の管理画面から読み込みます。更新時は同じ場所へ展開し、拡張と卓を再読み込みします。
+Firefoxは Ulfhamr-Firefox-v1.0.40-test.zip を展開し、about:debugging#/runtime/this-firefox で manifest.json を一時読み込みします。手動更新には Update-Firefox.cmd が使えます。
 
 データと処理
 現在の状態はステータス欄全体のクリックで1行コピーできます。宣言コピーは本文とメモのみです。
